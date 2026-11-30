@@ -94,20 +94,34 @@ describe('rowAt', () => {
 })
 
 describe('press and slide', () => {
-  // Rows are measured in window coordinates. The test host can't lay out, so
-  // each row wrapper reports a rect by the label of the row inside it.
+  // The finger's absoluteX/absoluteY from gesture-handler is relative to the
+  // app's root view: the same space as measure()'s page coordinates. The test
+  // host can't lay out, so each row reports a rect by its label, the way an
+  // edge-to-edge Android app does: measureInWindow leaves the 24 dp status bar
+  // out, so it reads every row 24 dp higher than it is.
   const ROWS: Record<string, number> = { Share: 100, Hide: 150, Locked: 200 }
-  let measure: jest.SpyInstance
+  const STATUS_BAR = 24
+  type Host = { props: { accessibilityLabel?: string } }
+  type Measurable = {
+    measure: (cb: (...n: number[]) => void) => void
+    measureInWindow: (cb: (...n: number[]) => void) => void
+  }
+  let spies: jest.SpyInstance[] = []
   beforeEach(() => {
     mockGestures.length = 0
-    measure = jest
-      .spyOn(View.prototype as unknown as { measureInWindow: (cb: (...n: number[]) => void) => void }, 'measureInWindow')
-      .mockImplementation(function (this: { props: { children?: { props?: { accessibilityLabel?: string } } } }, cb) {
-        const y = ROWS[this.props.children?.props?.accessibilityLabel ?? '']
-        if (y != null) cb(0, y, 200, 44)
-      })
+    const proto = View.prototype as unknown as Measurable
+    spies = [
+      jest.spyOn(proto, 'measure').mockImplementation(function (this: Host, cb) {
+        const y = ROWS[this.props.accessibilityLabel ?? '']
+        if (y != null) cb(0, 0, 200, 44, 0, y)
+      }),
+      jest.spyOn(proto, 'measureInWindow').mockImplementation(function (this: Host, cb) {
+        const y = ROWS[this.props.accessibilityLabel ?? '']
+        if (y != null) cb(0, y - STATUS_BAR, 200, 44)
+      }),
+    ]
   })
-  afterEach(() => measure.mockRestore())
+  afterEach(() => spies.forEach(s => s.mockRestore()))
 
   function openMenu(actions: QuickPreviewMenuItem[]) {
     const onClose = jest.fn()
@@ -126,10 +140,12 @@ describe('press and slide', () => {
       { title: 'Share', onPress: share },
       { title: 'Hide', onPress: hide },
     ])
-    act(() => menuDrag.hover(50, 160))
+    // Near the bottom of Hide (150-194). By measureInWindow's rects (Hide at
+    // 126-170) the finger would be below every row.
+    act(() => menuDrag.hover(50, 185))
     const bg = StyleSheet.flatten(screen.getByLabelText('Hide').props.style).backgroundColor
     expect(bg).toBeTruthy()
-    act(() => menuDrag.release(50, 160))
+    act(() => menuDrag.release(50, 185))
     expect(hide).toHaveBeenCalledTimes(1)
     expect(share).not.toHaveBeenCalled()
     expect(onClose).toHaveBeenCalledTimes(1)
@@ -172,16 +188,16 @@ describe('press and slide', () => {
     // Still over the row, but the finger barely moved: lifting chooses nothing.
     act(() => {
       pan.handlers.onStart?.()
-      pan.handlers.onUpdate?.({ translationX: 2, translationY: 3, absoluteX: 50, absoluteY: 110 })
-      pan.handlers.onEnd?.({ absoluteX: 50, absoluteY: 110 })
+      pan.handlers.onUpdate?.({ translationX: 2, translationY: 3, absoluteX: 50, absoluteY: 140 })
+      pan.handlers.onEnd?.({ absoluteX: 50, absoluteY: 140 })
     })
     expect(share).not.toHaveBeenCalled()
 
     // A real slide onto the row and a release on it chooses it.
     act(() => {
       pan.handlers.onStart?.()
-      pan.handlers.onUpdate?.({ translationX: 0, translationY: 40, absoluteX: 50, absoluteY: 110 })
-      pan.handlers.onEnd?.({ absoluteX: 50, absoluteY: 110 })
+      pan.handlers.onUpdate?.({ translationX: 0, translationY: 40, absoluteX: 50, absoluteY: 140 })
+      pan.handlers.onEnd?.({ absoluteX: 50, absoluteY: 140 })
     })
     expect(share).toHaveBeenCalledTimes(1)
   })

@@ -1,7 +1,7 @@
 import React from 'react'
-import { Platform } from 'react-native'
+import { Platform, Pressable } from 'react-native'
 import type { AccessibilityActionEvent, StyleProp, View, ViewStyle } from 'react-native'
-import { Gesture, GestureDetector, Pressable } from 'react-native-gesture-handler'
+import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
   runOnJS,
   useAnimatedStyle,
@@ -97,8 +97,8 @@ export function QuickPreviewPressable({
   const buildPreview = () => {
     const content = renderPreview()
     if (!onPreviewPress) return content
-    // gesture-handler's Pressable: RN's own touchables don't reliably receive
-    // taps inside the preview overlay.
+    // React Native's Pressable: gesture-handler's drops every press on Android
+    // (see ActionMenu).
     return (
       <Pressable
         onPress={() => {

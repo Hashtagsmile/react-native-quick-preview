@@ -6,7 +6,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [2.2.0] - 2026-11-30
 
-Two menu features, and fixes from running every option on the iOS simulator and in a browser (Expo SDK 54), each reproduced before and checked after. A minor version because some of them change what an app can observe; see the notes on each. None of it has been run on an Android device yet.
+Two menu features, and fixes from running every option on the iOS simulator, an Android emulator (API 30) and in a browser, all in Expo Go on SDK 54, each reproduced before and checked after. A minor version because some of them change what an app can observe; see the notes on each. Nothing has been run on a physical device.
 
 ### Added
 
@@ -15,12 +15,14 @@ Two menu features, and fixes from running every option on the iOS simulator and 
 
 ### Fixed
 
-- **Menu rows work on the web.** Every action row ignored clicks in a browser (Expo Snack's web preview included). Gesture-handler's Pressable starts a press on web only when its DOM role is `button`, and the rows' `menuitem` role replaced it. Rows are now `button`s on the web and stay `menuitem`s on iOS and Android.
+- **Menu actions and `onPreviewPress` work on Android.** Both were gesture-handler `Pressable`s. On Android their native button never received a layout event (gesture-handler 2.28, Expo Go SDK 54), so each took itself to be 0×0 and dropped every press. 2.1.x renders them the same way, so in that setup no menu action and no peek-and-pop tap has done anything since 2.1.0. They are React Native's `Pressable` now.
+- **Menu rows work on the web.** Every action row ignored clicks in a browser (Expo Snack's web preview included): gesture-handler's Pressable starts a press on web only when its DOM role is `button`, and the rows' `menuitem` role replaced it. With React Native's `Pressable` the rows take clicks, and Enter when focused.
+- **`QuickPreviewScrollView` scrolls in the sheet on Android.** It was React Native's `ScrollView`, and the sheet's swipe took every drag before it, so the content never moved. It is gesture-handler's `ScrollView` now: a drag that starts on the content scrolls it, and the sheet closes from its top edge.
 - **A press of any length before the long press is a tap.** `QuickPreviewPressable` ignored a release held between 220 ms and `delay` (350 ms by default): neither `onPress` nor the peek ran, and the item only bounced.
 - **VoiceOver reads "Show preview".** iOS names a custom accessibility action after its `name`, so the long-press action was read out as "longpress". On iOS it's now named after `accessibilityPreviewLabel`; Android keeps its standard long-click action with the label.
 - **`dismissOnPanDown: false` really stops the swipe.** A fast downward flick still closed the sheet. The pan is now off, so the sheet doesn't move at all.
 - **The sheet fits on screen.** With tall content it grew past the top of the screen, and a `QuickPreviewScrollView` inside had no bounded height to scroll in. It's now never taller than the screen below the status bar. When content is cut (by that or by `size`), the menu stays visible instead of being clipped off the bottom.
-- **`dismissOnBackdropPress: false` blocks the app behind.** The dimmed area let taps and scrolls through to the app under the preview. It now takes them and does nothing. The backdrop's tap is also a gesture-handler gesture now: on Android, gesture-handler skips a view without a gesture of its own, so a tap on the dim could also run a gesture-handler gesture of the app underneath. (That one is from reading gesture-handler's Android source; it hasn't been run on a device.)
+- **`dismissOnBackdropPress: false` blocks the app behind.** The dimmed area let taps and scrolls through to the app under the preview. It now takes them and does nothing. The backdrop's tap is also a gesture-handler gesture now: on Android, gesture-handler skips a view without a gesture of its own, so a tap on the dim could also run a gesture-handler gesture of the app underneath.
 - **`PreviewProvider defaultOptions` apply everywhere.** `QuickPreviewPressable` overrode `variant` with its own value, and `QuickPreviewComponent` ignored the defaults entirely. One exception stays on purpose: a `QuickPreviewPressable` peek closes on a tap outside it unless its own `previewOptions` say otherwise, because on iOS that tap may be its only way out.
 - **Android back closes the preview first.** The provider's listener was registered once at mount, so any navigator that subscribed later handled back first and popped the screen under an open preview. The listener is now added when a preview opens. `QuickPreviewComponent` gets the same, and calls `onClose` on back as its docs said.
 - **TalkBack stays inside the preview.** `accessibilityViewIsModal` only works on iOS; on Android the app behind the preview is now hidden from TalkBack while one is open.
@@ -33,9 +35,9 @@ Two menu features, and fixes from running every option on the iOS simulator and 
 ### Changed
 
 - The open announcement uses `accessibilityLabel` when you pass one ("Product opened" instead of "Quick preview opened").
-- On the web, the menu rows are `button`s and the menu container has no `menu` role (a web menu must contain menuitems).
+- Menu rows are React Native `Pressable`s with the `menuitem` role inside a `menu` on every platform, the web included.
 - In a sheet with a fixed height (`containerStyle` `height`), the content fills the space and the menu sits at the bottom. Content positioned `absolute` at the top level of a sheet is placed within the content area, between the grabber and the menu.
-- Docs: shadows on `containerStyle` need `boxShadow` (the container clips, which hides the older `shadow*` props on iOS); the sheet's top corners and vertical padding take the longhand props; `accessibilityRole` is read by web screen readers only; `QuickPreviewScrollView` is described as what it is, a `ScrollView` with `nestedScrollEnabled`.
+- Docs: shadows on `containerStyle` need `boxShadow` (the container clips, which hides the older `shadow*` props on iOS); the sheet's top corners and vertical padding take the longhand props; `accessibilityRole` is read by web screen readers only. The README said to put gesture-handler touchables inside a preview; it now says React Native's `Pressable`, the one that works on Android.
 
 ## [2.1.3] - 2026-11-30
 

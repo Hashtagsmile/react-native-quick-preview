@@ -73,27 +73,56 @@ function allGestures(): MockGesture[] {
 const a11y = (name: string) => ({ nativeEvent: { actionName: name } })
 const styleOf = (label: string) => StyleSheet.flatten(screen.getByLabelText(label).props.style)
 
-describe('action menu on web', () => {
-  // Every row was unclickable in a browser (e.g. Snack's web preview).
-  it('keeps the button role there, which gesture-handler needs to fire a press', () => {
-    jest.replaceProperty(Platform, 'OS', 'web')
+// gesture-handler's Pressable counts a press only when the touch lands inside
+// the size its native button reported through onLayout. On Android (Expo Go
+// SDK 54, gesture-handler 2.28) that button never gets a layout event, so the
+// size stays 0x0 and every press is dropped: no menu row and no peek-and-pop
+// tap did anything. Jest can't reproduce the missing native event, so this
+// pins the cause: nothing tappable the library renders is that button.
+const ghButtons = () => screen.UNSAFE_root.findAll(n => (n.type as unknown) === 'RNGestureHandlerButton')
+
+describe('taps on Android', () => {
+  it("menu rows don't use gesture-handler's button", () => {
     render(
       <QuickPreviewRoot onRequestClose={() => {}} options={{ actions: [{ title: 'Share', onPress: () => {} }] }}>
         <Text>card</Text>
       </QuickPreviewRoot>
     )
-    expect(screen.getByLabelText('Share').props.accessibilityRole).toBe('button')
-    // and the container isn't a "menu", which must contain menuitems
-    expect(screen.UNSAFE_queryAllByProps({ accessibilityRole: 'menu' })).toHaveLength(0)
+    expect(screen.getByLabelText('Share')).toBeTruthy()
+    expect(ghButtons()).toHaveLength(0)
   })
 
-  it('is a menuitem on iOS and Android', () => {
+  it("the peek-and-pop wrapper doesn't either", () => {
+    render(
+      <PreviewProvider>
+        <QuickPreviewPressable
+          accessibilityLabel="Item"
+          animateFromItem={false}
+          renderPreview={() => <Text>peek</Text>}
+          onPreviewPress={() => {}}
+        >
+          <Text>item</Text>
+        </QuickPreviewPressable>
+      </PreviewProvider>
+    )
+    act(() => fireEvent(screen.getByLabelText('Item'), 'accessibilityAction', a11y('Show preview')))
+    expect(screen.getByText('peek')).toBeTruthy()
+    expect(ghButtons()).toHaveLength(0)
+  })
+})
+
+describe('action menu roles', () => {
+  // A row is a menuitem inside a menu everywhere, the browser included (web
+  // only needed the button role for gesture-handler's Pressable).
+  it.each(['ios', 'android', 'web'] as const)('rows are menuitems in a menu on %s', os => {
+    jest.replaceProperty(Platform, 'OS', os)
     render(
       <QuickPreviewRoot onRequestClose={() => {}} options={{ actions: [{ title: 'Share', onPress: () => {} }] }}>
         <Text>card</Text>
       </QuickPreviewRoot>
     )
     expect(screen.getByLabelText('Share').props.accessibilityRole).toBe('menuitem')
+    expect(screen.UNSAFE_queryAllByProps({ accessibilityRole: 'menu' }).length).toBeGreaterThan(0)
   })
 })
 

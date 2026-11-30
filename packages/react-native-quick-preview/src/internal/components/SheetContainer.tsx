@@ -35,11 +35,15 @@ export function SheetContainer({
   const translateY = useSharedValue(1000)
   const dismissOnPanDown = options?.dismissOnPanDown ?? true
 
+  // Created here, on the JS thread. runOnJS only takes a function from the JS
+  // thread: one declared inside a worklet (a gesture callback) lives on the UI
+  // thread, and handing it to runOnJS crashes the app natively.
+  const entered = () => onEntered?.()
+
   React.useEffect(() => {
-    const done = () => onEntered?.()
     // Smooth slide up, no spring bounce.
     translateY.value = withTiming(0, { duration: 300, easing: Easing.out(Easing.cubic) }, (finished) => {
-      if (finished) runOnJS(done)()
+      if (finished) runOnJS(entered)()
     })
   }, [translateY])
 
@@ -67,7 +71,6 @@ export function SheetContainer({
       } else {
         // A drag during the slide-in cancels it; settling back is then the end
         // of the entrance (the root ignores a second report).
-        const entered = () => onEntered?.()
         translateY.value = withTiming(0, { duration: 240, easing: Easing.out(Easing.cubic) }, (finished) => {
           if (finished) runOnJS(entered)()
         })

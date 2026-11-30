@@ -1,8 +1,8 @@
 import React from 'react'
-import { Platform, StyleSheet, Text, View } from 'react-native'
-// gesture-handler's Pressable: RN's own touchables don't reliably receive taps
-// inside the preview overlay (see README, "Tappable preview content").
-import { Pressable } from 'react-native-gesture-handler'
+// React Native's own Pressable, not gesture-handler's: on Android that one's
+// native button never receives a layout event, so it thinks it is 0x0 and
+// drops every press (seen in Expo Go, SDK 54).
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import type { QuickPreviewAction, QuickPreviewMenuItem } from '../../types'
 import type { Palette } from '../theme'
 import { menuDrag, rowAt, type Rect } from '../menuDrag'
@@ -49,11 +49,6 @@ export function ActionMenu({
   onRequestClose: () => void
   variant: 'popover' | 'sheet'
 }) {
-  // On web, gesture-handler starts a press on a click only when the element's
-  // DOM role is 'button' (its NativeViewGestureHandler reads the attribute),
-  // and its Pressable sets that role itself. 'menuitem' would replace it and
-  // leave every row unclickable, so web keeps the button role.
-  const itemRole = Platform.OS === 'web' ? 'button' : 'menuitem'
   const groups = toGroups(actions)
   const rows = groups.flatMap(g => g.actions)
 
@@ -63,8 +58,8 @@ export function ActionMenu({
     action.onPress()
   }
 
-  // Press-and-slide: rows measure themselves in window coordinates, the
-  // finger's position is hit-tested against them.
+  // Press-and-slide: rows measure themselves, the finger's position is
+  // hit-tested against them.
   const [highlighted, setHighlighted] = React.useState(-1)
   const rowRefs = React.useRef<Array<View | null>>([])
   const rects = React.useRef<Array<Rect | undefined>>([])
@@ -73,11 +68,15 @@ export function ActionMenu({
   latest.current = { rows, run }
 
   React.useEffect(() => {
+    // measure()'s page coordinates are relative to the app's root view, as is
+    // the finger's absolute position from gesture-handler. Not measureInWindow:
+    // on Android it leaves out the status bar of an app that draws under it
+    // (edge-to-edge), and every row read 24 dp above where it is.
     const measure = () => {
       measuredAt.current = Date.now()
       rowRefs.current.forEach((ref, i) =>
-        ref?.measureInWindow((x, y, width, height) => {
-          rects.current[i] = { x, y, width, height }
+        ref?.measure((_x, _y, width, height, pageX, pageY) => {
+          rects.current[i] = { x: pageX, y: pageY, width, height }
         })
       )
     }
@@ -114,8 +113,7 @@ export function ActionMenu({
         { backgroundColor: palette.menu },
         variant === 'sheet' && { borderTopColor: palette.separator },
       ]}
-      // A web "menu" must contain menuitems, and its rows are buttons there.
-      accessibilityRole={Platform.OS === 'web' ? undefined : 'menu'}
+      accessibilityRole="menu"
     >
       {groups.map((group, g) => (
         <View key={`group-${g}`}>
@@ -131,20 +129,16 @@ export function ActionMenu({
           ) : null}
           {group.actions.map((action, j) => {
             const i = index++
-            // The wrapper is what gets measured: gesture-handler's Pressable
-            // doesn't forward a ref on React 18.
             return (
-              <View
+              <Pressable
                 key={`${action.title}-${i}`}
                 ref={(r: View | null) => {
                   rowRefs.current[i] = r
                 }}
                 collapsable={false}
-              >
-              <Pressable
                 disabled={action.disabled}
                 onPress={() => run(action)}
-                accessibilityRole={itemRole}
+                accessibilityRole="menuitem"
                 accessibilityLabel={action.title}
                 accessibilityState={{ disabled: !!action.disabled }}
                 style={({ pressed }) => [
@@ -162,7 +156,6 @@ export function ActionMenu({
                 </Text>
                 {action.icon ? <View style={styles.icon}>{action.icon}</View> : null}
               </Pressable>
-              </View>
             )
           })}
         </View>

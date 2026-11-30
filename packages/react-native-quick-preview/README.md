@@ -276,13 +276,13 @@ On the sheet, set the top corners with `borderTopLeftRadius` / `borderTopRightRa
 
 To make the whole peek open the item, pass `onPreviewPress` to `QuickPreviewPressable` (see [Quick start](#quick-start)). That's all most apps need.
 
-For buttons *inside* your preview content, use touchables from `react-native-gesture-handler`, not `react-native`. The preview renders inside a gesture-handler overlay, and React Native's own `Pressable` / `TouchableOpacity` don't reliably receive taps there.
+For buttons *inside* your preview content, use React Native's own `Pressable`. It works in the popover and the sheet on iOS, Android and the web. Gesture-handler 2's `Pressable` doesn't on Android: it never learns its own size there and drops every press (seen with gesture-handler 2.28 in Expo Go, SDK 54).
 
 ```tsx
-// ✗ tap may not fire inside the preview
+// ✓ works inside the preview
 import { Pressable } from 'react-native'
 
-// ✓ works inside the preview
+// ✗ presses are dropped on Android (gesture-handler 2)
 import { Pressable } from 'react-native-gesture-handler'
 
 present(
@@ -295,7 +295,7 @@ present(
 
 ## Scrollable previews
 
-If the preview content scrolls, put it in a `QuickPreviewScrollView` (a `ScrollView` with `nestedScrollEnabled`). The sheet is never taller than the screen below the status bar, so long content scrolls inside it. Dragging the content scrolls it; dragging the sheet's top edge closes it.
+If the preview content scrolls, put it in a `QuickPreviewScrollView`. The sheet is never taller than the screen below the status bar, so long content scrolls inside it. A drag that starts on the content scrolls it; dragging the sheet's top edge closes it. Use it rather than React Native's `ScrollView`, which on Android never scrolls inside the sheet: the sheet's swipe takes the drag first. `QuickPreviewScrollView` is gesture-handler's `ScrollView`, which takes part in the same gesture handling as the sheet.
 
 ```tsx
 import { QuickPreviewScrollView } from 'react-native-quick-preview'

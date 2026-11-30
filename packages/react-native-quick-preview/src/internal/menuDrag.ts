@@ -5,7 +5,7 @@
  * The finger's gesture belongs to the pressed item (QuickPreviewPressable),
  * while the rows render in the overlay (ActionMenu). Only one preview is open
  * at a time, so the open menu registers itself here and the gesture reports
- * the finger's window position to it.
+ * the finger's position to it, relative to the app's root view.
  */
 
 export type Rect = { x: number; y: number; width: number; height: number }
