@@ -1,7 +1,9 @@
 import React from 'react'
+import { BackHandler } from 'react-native'
 import { QuickPreviewOptions } from '../types'
 import { QuickPreviewRoot } from '../internal/QuickPreviewRoot'
 import { OverlayPortal } from '../internal/Overlay'
+import { QuickPreviewDefaultsContext } from '../context'
 
 /**
  * Props for the controlled, headless `QuickPreviewComponent`. Extends
@@ -46,9 +48,24 @@ export function QuickPreview({
   children,
   ...opts
 }: HeadlessQuickPreviewProps) {
+  const defaults = React.useContext(QuickPreviewDefaultsContext)
+  const onCloseRef = React.useRef(onClose)
+  onCloseRef.current = onClose
+
+  // Android back asks to close it, as it does for present(). Subscribed while
+  // visible, so it's the newest listener and runs before any navigator's.
+  React.useEffect(() => {
+    if (!visible) return
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      onCloseRef.current()
+      return true
+    })
+    return () => sub.remove()
+  }, [visible])
+
   if (!visible) return null
   const node = (
-    <QuickPreviewRoot options={opts} onRequestClose={onClose}>
+    <QuickPreviewRoot options={defaults ? { ...defaults, ...opts } : opts} onRequestClose={onClose}>
       {children}
     </QuickPreviewRoot>
   )

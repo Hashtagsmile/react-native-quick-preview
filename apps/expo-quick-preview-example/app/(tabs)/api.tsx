@@ -240,7 +240,7 @@ export default function API() {
           title="QuickPreviewScrollView"
           description={
             <Text style={styles.body}>
-              Wrap long content so scrolling and swipe-to-dismiss don't fight each other.
+              Wrap long content to scroll it inside the sheet. Dragging the top edge closes the sheet.
             </Text>
           }
           code={SCROLL}

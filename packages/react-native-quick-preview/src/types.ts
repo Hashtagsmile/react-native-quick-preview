@@ -87,17 +87,21 @@ export type QuickPreviewOptions = {
   variant?: QuickPreviewVariant
   /**
    * Constrain the container size. A number caps the height; an object caps
-   * `maxHeight`/`maxWidth`; `'auto'` sizes to the content.
+   * `maxHeight`/`maxWidth`; `'auto'` sizes to the content. The sheet is never
+   * taller than the screen below the status bar, and its menu stays visible
+   * when the content is cut.
    * @defaultValue `'auto'`
    */
   size?: QuickPreviewSize
   /**
-   * Close the preview when the backdrop (the area outside it) is tapped.
+   * Close the preview when the backdrop (the area outside it) is tapped. With
+   * `false` the tap does nothing, and it never reaches the app behind.
    * @defaultValue `true`
    */
   dismissOnBackdropPress?: boolean
   /**
-   * Close the preview when it is swiped down. Applies to the `'sheet'` variant only.
+   * Close the preview when it is swiped down. Applies to the `'sheet'` variant
+   * only. With `false` the sheet doesn't move at all.
    * @defaultValue `true`
    */
   dismissOnPanDown?: boolean
@@ -119,7 +123,10 @@ export type QuickPreviewOptions = {
   colorScheme?: QuickPreviewColorScheme
   /**
    * Extra style for the preview container (the popover card or the sheet) —
-   * e.g. `backgroundColor`, `borderRadius`, shadows.
+   * e.g. `backgroundColor`, `borderRadius`, `boxShadow`. The container clips
+   * its content, which hides the older `shadow*` props on iOS: use `boxShadow`.
+   * On the sheet, set `borderTopLeftRadius`/`borderTopRightRadius` and
+   * `paddingTop`/`paddingBottom` rather than the shorthands.
    */
   containerStyle?: StyleProp<ViewStyle>
   /**
@@ -134,13 +141,16 @@ export type QuickPreviewOptions = {
    * dismissal still works on top of it.
    */
   renderBackdrop?: () => React.ReactNode
-  /** Accessibility label announced for the preview container. */
+  /** Names the preview in the announcement when it opens ("Product opened"). */
   accessibilityLabel?: string
-  /** Accessibility role for the preview container. */
+  /**
+   * Role of the preview container. Web screen readers use it; on iOS and
+   * Android the container isn't a focusable element, so it isn't read out.
+   */
   accessibilityRole?: AccessibilityRole
   /** Called on the JS thread when the open animation starts. */
   onOpenStart?: () => void
-  /** Called when the open animation finishes. */
+  /** Called when the open animation finishes: the card or sheet has fully arrived. */
   onOpenEnd?: () => void
   /** Called when the close animation starts. */
   onCloseStart?: () => void

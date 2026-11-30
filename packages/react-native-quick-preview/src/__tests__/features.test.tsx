@@ -283,8 +283,10 @@ describe('QuickPreviewPressable', () => {
     jest.useFakeTimers()
     setup()
     const item = screen.getByLabelText('Item')
-    expect(item.props.accessibilityActions).toContainEqual({ name: 'longpress', label: 'Show preview' })
-    act(() => fireEvent(item, 'accessibilityAction', a11y('longpress')))
+    // iOS (the test platform) names the action after its label; Android's
+    // 'longpress' is covered in regressions.test.tsx.
+    expect(item.props.accessibilityActions).toContainEqual({ name: 'Show preview', label: 'Show preview' })
+    act(() => fireEvent(item, 'accessibilityAction', a11y('Show preview')))
     act(() => jest.advanceTimersByTime(150))
     expect(screen.getByText('peek body')).toBeTruthy()
     act(() => QuickPreview.close())
@@ -301,7 +303,7 @@ describe('QuickPreviewPressable', () => {
   it('tapping the preview closes it and calls onPreviewPress (peek and pop)', () => {
     jest.useFakeTimers()
     const { onPreviewPress } = setup()
-    act(() => fireEvent(screen.getByLabelText('Item'), 'accessibilityAction', a11y('longpress')))
+    act(() => fireEvent(screen.getByLabelText('Item'), 'accessibilityAction', a11y('Show preview')))
     act(() => jest.advanceTimersByTime(150))
     fireEvent.press(screen.getByText('peek body'))
     expect(onPreviewPress).toHaveBeenCalledTimes(1)

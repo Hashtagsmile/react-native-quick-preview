@@ -1,5 +1,5 @@
 import React from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { Platform, StyleSheet, Text, View } from 'react-native'
 // gesture-handler's Pressable: RN's own touchables don't reliably receive taps
 // inside the preview overlay (see README, "Tappable preview content").
 import { Pressable } from 'react-native-gesture-handler'
@@ -22,6 +22,11 @@ export function ActionMenu({
   onRequestClose: () => void
   variant: 'popover' | 'sheet'
 }) {
+  // On web, gesture-handler starts a press on a click only when the element's
+  // DOM role is 'button' (its NativeViewGestureHandler reads the attribute),
+  // and its Pressable sets that role itself. 'menuitem' would replace it and
+  // leave every row unclickable, so web keeps the button role.
+  const itemRole = Platform.OS === 'web' ? 'button' : 'menuitem'
   return (
     <View
       style={[
@@ -40,7 +45,7 @@ export function ActionMenu({
             onRequestClose()
             action.onPress()
           }}
-          accessibilityRole="menuitem"
+          accessibilityRole={itemRole}
           accessibilityLabel={action.title}
           accessibilityState={{ disabled: !!action.disabled }}
           style={({ pressed }) => [

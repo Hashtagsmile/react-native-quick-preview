@@ -1,4 +1,5 @@
 import React from 'react'
+import { Platform } from 'react-native'
 import type { AccessibilityActionEvent, StyleProp, View, ViewStyle } from 'react-native'
 import { Gesture, GestureDetector, Pressable } from 'react-native-gesture-handler'
 import Animated, {
@@ -106,10 +107,10 @@ export function QuickPreviewPressable({
 
   const openPreview = () => {
     onLongPressStart?.()
+    // No variant or dismissOnBackdropPress here: the built-in defaults already
+    // apply, and spelling them out would override PreviewProvider defaultOptions.
     const present = (origin?: QuickPreviewOptions['origin']) =>
       QuickPreview.present(buildPreview(), {
-        variant: 'popover',
-        dismissOnBackdropPress: true,
         ...(actions ? { actions } : null),
         ...(origin ? { origin } : null),
         ...previewOptions,
@@ -147,9 +148,11 @@ export function QuickPreviewPressable({
       runOnJS(openPreview)()
     })
 
+  // A release before the long press fires is a tap, however long it was held.
+  // A shorter maxDuration left a gap in which a release did nothing at all.
   const tap = Gesture.Tap()
     .enabled(!disabled)
-    .maxDuration(220)
+    .maxDuration(delay)
     .onTouchesDown(() => {
       s.value = withTiming(scale, { duration: 90 })
     })
@@ -162,10 +165,16 @@ export function QuickPreviewPressable({
 
   const gesture = Gesture.Exclusive(longPress, tap)
 
+  // iOS on the New Architecture names a custom accessibility action after its
+  // `name` and ignores `label` (RCTViewComponentView), so VoiceOver would say
+  // "longpress". On iOS the name is the label itself. Android keeps
+  // 'longpress', its standard long-click action, and announces the label.
+  const previewActionName = Platform.OS === 'ios' ? accessibilityPreviewLabel : 'longpress'
+
   const onAccessibilityAction = (e: AccessibilityActionEvent) => {
     if (disabled) return
     if (e.nativeEvent.actionName === 'activate') onPress?.()
-    if (e.nativeEvent.actionName === 'longpress') openPreview()
+    if (e.nativeEvent.actionName === previewActionName) openPreview()
   }
 
   const animated = useAnimatedStyle(() => ({
@@ -184,7 +193,7 @@ export function QuickPreviewPressable({
         accessibilityState={{ disabled }}
         accessibilityActions={[
           { name: 'activate' },
-          { name: 'longpress', label: accessibilityPreviewLabel },
+          { name: previewActionName, label: accessibilityPreviewLabel },
         ]}
         onAccessibilityAction={onAccessibilityAction}
         testID={testID}

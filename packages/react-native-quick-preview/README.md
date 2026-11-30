@@ -250,7 +250,11 @@ present(<Card />, {
 })
 ```
 
-`defaultOptions` on `PreviewProvider` sets defaults for every preview. Options passed to `present()` override them.
+`defaultOptions` on `PreviewProvider` sets defaults for every preview: `present()`, `QuickPreviewPressable` and `QuickPreviewComponent`. Options passed to any of them override the defaults.
+
+For a shadow on the container, use `boxShadow` (e.g. `containerStyle: { boxShadow: '0 12px 24px rgba(0,0,0,0.3)' }`). The container clips its content so images follow the rounded corners, and on iOS that clipping hides the older `shadowColor` / `shadowOpacity` / `shadowRadius` props.
+
+On the sheet, set the top corners with `borderTopLeftRadius` / `borderTopRightRadius` and the vertical padding with `paddingTop` / `paddingBottom`. The sheet sets those itself, and React Native lets them win over the `borderRadius` and `padding` shorthands.
 
 ## Tappable preview content
 
@@ -275,7 +279,7 @@ present(
 
 ## Scrollable previews
 
-If the preview content scrolls, use `QuickPreviewScrollView` instead of a plain `ScrollView`. Otherwise the scroll gesture and the swipe-to-dismiss gesture fight each other.
+If the preview content scrolls, put it in a `QuickPreviewScrollView` (a `ScrollView` with `nestedScrollEnabled`). The sheet is never taller than the screen below the status bar, so long content scrolls inside it. Dragging the content scrolls it; dragging the sheet's top edge closes it.
 
 ```tsx
 import { QuickPreviewScrollView } from 'react-native-quick-preview'
@@ -297,18 +301,18 @@ Available from `useQuickPreview()` and the static `QuickPreview`. Presents `node
 | Option | Description |
 | --- | --- |
 | `variant` | `'popover' \| 'sheet'`, default `'popover'`. Centered card or bottom sheet. |
-| `size` | `'auto' \| number \| { maxHeight?, maxWidth? }`, default `'auto'`. A number caps the height, an object caps height and/or width, `'auto'` fits the content. |
-| `dismissOnBackdropPress` | `boolean`, default `true`. Close when the area outside the preview is tapped. |
-| `dismissOnPanDown` | `boolean`, default `true`. Close on a swipe down (sheet only). |
+| `size` | `'auto' \| number \| { maxHeight?, maxWidth? }`, default `'auto'`. A number caps the height, an object caps height and/or width, `'auto'` fits the content. The sheet is never taller than the screen below the status bar, and its menu stays visible when the content is cut. |
+| `dismissOnBackdropPress` | `boolean`, default `true`. Close when the area outside the preview is tapped. With `false`, that tap does nothing; the app behind the preview never gets it. |
+| `dismissOnPanDown` | `boolean`, default `true`. Close on a swipe down (sheet only). With `false`, the sheet doesn't move at all. |
 | `actions` | `QuickPreviewAction[]`. Context-menu rows: under the popover, or at the bottom of the sheet. |
 | `origin` | `{ x, y, width, height }`. Grow the popover out of this window rect. `QuickPreviewPressable` sets it for you; the sheet ignores it. |
 | `colorScheme` | `'light' \| 'dark' \| 'system'`, default `'light'`. Palette for the built-in container, menu and backdrop. |
 | `containerStyle` | `StyleProp<ViewStyle>`. Extra style for the popover card or the sheet. |
 | `backdropColor` | `string`, default `rgba(0,0,0,0.5)` (light) or `rgba(0,0,0,0.6)` (dark). |
 | `renderBackdrop` | `() => ReactNode`. Custom backdrop, e.g. a blur view. Tapping it still closes the preview. |
-| `accessibilityLabel` | `string`. Label announced for the preview container. |
-| `accessibilityRole` | `AccessibilityRole`. Role of the preview container. |
-| `onOpenStart`, `onOpenEnd` | `() => void`. The open animation starts / finishes. |
+| `accessibilityLabel` | `string`. Names the preview in the announcement when it opens ("Product opened"). |
+| `accessibilityRole` | `AccessibilityRole`. Role of the preview container. Web screen readers use it; on iOS and Android the container isn't a focusable element, so it isn't read out. |
+| `onOpenStart`, `onOpenEnd` | `() => void`. The open animation starts / finishes (the card or sheet has fully arrived). |
 | `onCloseStart`, `onCloseEnd` | `() => void`. The close animation starts / finishes (the preview is unmounted). |
 
 ### Controller
@@ -330,7 +334,7 @@ Both `useQuickPreview()` and the static `QuickPreview` expose:
 | `useQuickPreview` | Controller from React context (throws outside the provider) |
 | `QuickPreview` | Static controller handle (safe no-op before mount) |
 | `QuickPreviewPressable` | Long-press-to-preview wrapper with tap-through |
-| `QuickPreviewScrollView` | Gesture-aware ScrollView for preview content |
+| `QuickPreviewScrollView` | ScrollView for scrollable preview content |
 | `QuickPreviewComponent` | Low-level headless component, for fully custom hosts |
 
 TypeScript types: `QuickPreviewOptions`, `QuickPreviewVariant`, `QuickPreviewSize`, `QuickPreviewController`, `QuickPreviewAction`, `QuickPreviewColorScheme`, `QuickPreviewOrigin`.
@@ -340,11 +344,10 @@ TypeScript types: `QuickPreviewOptions`, `QuickPreviewVariant`, `QuickPreviewSiz
 A long-press is hard to perform with VoiceOver or TalkBack, so `QuickPreviewPressable` exposes the peek as an accessibility action. Screen-reader users get **"Show preview"** (rename it with `accessibilityPreviewLabel`) next to the normal activate action, which runs `onPress`.
 
 Also:
-- Open and close are announced via `AccessibilityInfo.announceForAccessibility`.
-- While open, the preview is `accessibilityViewIsModal`, so focus stays inside it.
-- The backdrop is an accessible "Close preview" button, and the Android back button closes the preview.
-- Action rows are `menuitem`s with their titles as labels, and disabled rows report it.
-- `accessibilityLabel` on the container is forwarded to assistive tech.
+- Open and close are announced via `AccessibilityInfo.announceForAccessibility`, using your `accessibilityLabel` when you pass one.
+- While open, focus stays inside the preview: on iOS through `accessibilityViewIsModal`, on Android by hiding the app behind it from TalkBack.
+- The backdrop is an accessible "Close preview" button. The Android back button closes the preview, including `QuickPreviewComponent`, before any navigator gets it.
+- Action rows are `menuitem`s (`button`s on the web) with their titles as labels, and disabled rows report it.
 
 ## Example app
 
@@ -369,7 +372,7 @@ The example app is on **Expo SDK 58** (React Native 0.88, Reanimated 4.7, Gestur
 | **Bare React Native** | Supported (configure the Reanimated Babel plugin yourself). |
 | **New Architecture** | Supported. Tested on RN 0.88 + Reanimated 4.7 + Gesture Handler 3 (Expo SDK 58), and RN 0.81 + Reanimated 4 (Expo SDK 54). |
 | **Old Architecture** | Supported via Reanimated 3. |
-| **Web (react-native-web)** | Not a target. It may partially work, but gestures and the overlay aren't tested there. |
+| **Web (react-native-web)** | Not a target, but the buttons work: menu rows, the backdrop and taps inside the preview respond to clicks (checked on Expo SDK 54). Long-press and swipe gestures aren't tested there. |
 
 ## Limitations
 

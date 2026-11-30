@@ -24,6 +24,7 @@ export function PopoverContainer({
   insets: _insets,
   onRequestClose,
   closing = false,
+  onEntered,
   onExited,
 }: {
   children: React.ReactNode
@@ -32,6 +33,8 @@ export function PopoverContainer({
   insets: { top: number; bottom: number }
   onRequestClose: () => void
   closing?: boolean
+  /** Called once the entrance has finished (the menu fades in last). */
+  onEntered?: () => void
   onExited?: () => void
 }) {
   const origin = options?.origin
@@ -40,6 +43,9 @@ export function PopoverContainer({
 
   const frameRef = React.useRef<View>(null)
   const startedRef = React.useRef(false)
+  const fallbackRef = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const onEnteredRef = React.useRef(onEntered)
+  onEnteredRef.current = onEntered
   // Where the card started (relative to its resting place), so it can shrink
   // back into the same item on close.
   const originTransformRef = React.useRef<{ x: number; y: number; scale: number } | null>(null)
@@ -61,16 +67,22 @@ export function PopoverContainer({
     translateX.value = withTiming(0, { duration, easing: ease })
     translateY.value = withTiming(0, { duration, easing: ease })
     opacity.value = withTiming(1, { duration: origin ? 120 : 160, easing: Easing.out(Easing.quad) })
-    menuOpacity.value = withDelay(origin ? 140 : 80, withTiming(1, { duration: 160 }))
+    // The menu finishes last, so its fade marks the end of the entrance.
+    const entered = () => onEnteredRef.current?.()
+    menuOpacity.value = withDelay(origin ? 140 : 80, withTiming(1, { duration: 160 }, finished => {
+      if (finished) runOnJS(entered)()
+    }))
   }, [origin, scale, translateX, translateY, opacity, menuOpacity])
 
   React.useEffect(() => {
-    if (!origin) {
-      animateIn()
-      return
+    if (!origin) animateIn()
+    else fallbackRef.current = setTimeout(animateIn, MEASURE_FALLBACK_MS)
+    return () => {
+      clearTimeout(fallbackRef.current)
+      // StrictMode (development only) remounts once and cancels the running
+      // animations on the way: let the remount start the entrance again.
+      startedRef.current = false
     }
-    const t = setTimeout(animateIn, MEASURE_FALLBACK_MS)
-    return () => clearTimeout(t)
     // mount-only: the entrance runs once per presentation
   }, [])
 
@@ -94,6 +106,10 @@ export function PopoverContainer({
   // Exit: shrink back into the item it grew from, or a quick fade without one.
   React.useEffect(() => {
     if (!closing) return
+    // A close that arrives before the entrance started (still measuring) must
+    // stay closed: the pending entrance would otherwise overwrite the exit.
+    startedRef.current = true
+    clearTimeout(fallbackRef.current)
     const done = () => onExited?.()
     const ease = Easing.in(Easing.cubic)
     const back = originTransformRef.current

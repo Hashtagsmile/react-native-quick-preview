@@ -28,11 +28,11 @@ export function Backdrop({
   const style = useAnimatedStyle(() => ({ opacity: opacity.value }))
   const interactive = dismissOnBackdropPress && !!onPress
 
+  // The backdrop always takes the touches outside the preview, so the app
+  // behind it can't be used while it's dimmed (the root is also modal for
+  // screen readers). dismissOnBackdropPress only decides whether a tap closes.
   return (
-    <Animated.View
-      style={[StyleSheet.absoluteFill, style]}
-      pointerEvents={interactive ? 'auto' : 'none'}
-    >
+    <Animated.View style={[StyleSheet.absoluteFill, style]} pointerEvents="auto">
       {renderBackdrop ? (
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
           {renderBackdrop()}

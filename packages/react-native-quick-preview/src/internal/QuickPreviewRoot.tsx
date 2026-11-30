@@ -1,6 +1,6 @@
 import React from 'react'
 import { StyleSheet, View } from 'react-native'
-import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context'
 import { QuickPreviewOptions } from '../types'
 import { Backdrop } from './components/Backdrop'
@@ -55,14 +55,19 @@ export function QuickPreviewRoot({
     }
   }, [options?.onOpenStart, options?.onOpenEnd, options?.onCloseStart, options?.onCloseEnd])
 
-  // Lifecycle callbacks run on the JS thread. Animation completion callbacks
-  // run on the UI thread, so they reach these through runOnJS.
-  const fireOpenEnd = React.useCallback(() => cbs.current.onOpenEnd?.(), [])
-
   const closeStartedRef = React.useRef(false)
   const closedRef = React.useRef(false)
+  const openEndedRef = React.useRef(false)
   const onClosedRef = React.useRef(onClosed)
   onClosedRef.current = onClosed
+
+  // Called by the container when its entrance has finished, which is when the
+  // preview is visibly open. Not after a close has begun, and only once.
+  const fireOpenEnd = React.useCallback(() => {
+    if (openEndedRef.current || closeStartedRef.current) return
+    openEndedRef.current = true
+    cbs.current.onOpenEnd?.()
+  }, [])
 
   const finishClose = React.useCallback(() => {
     if (closedRef.current) return
@@ -71,16 +76,26 @@ export function QuickPreviewRoot({
     onClosedRef.current?.()
   }, [])
 
+  // StrictMode (development only) unmounts and remounts every effect once. The
+  // unmount report is deferred a tick so that remount can cancel it, instead of
+  // reporting a close and a second open that never happened.
+  const unmountReportRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+
   React.useEffect(() => {
-    cbs.current.onOpenStart?.()
-    opacity.value = withTiming(1, { duration: 180 }, finished => {
-      if (finished) runOnJS(fireOpenEnd)()
-    })
+    if (unmountReportRef.current) {
+      clearTimeout(unmountReportRef.current)
+      unmountReportRef.current = null
+    } else {
+      cbs.current.onOpenStart?.()
+    }
+    opacity.value = withTiming(1, { duration: 180 })
     return () => {
       // Unmounted without an exit animation (provider unmounted, headless
       // component hidden): still report the close.
-      if (!closeStartedRef.current) cbs.current.onCloseStart?.()
-      if (!closedRef.current) cbs.current.onCloseEnd?.()
+      unmountReportRef.current = setTimeout(() => {
+        if (!closeStartedRef.current) cbs.current.onCloseStart?.()
+        if (!closedRef.current) cbs.current.onCloseEnd?.()
+      }, 0)
     }
     // run once (mount-only effect)
   }, [])
@@ -117,6 +132,7 @@ export function QuickPreviewRoot({
             options={options}
             onRequestClose={onRequestClose}
             closing={closing}
+            onEntered={fireOpenEnd}
             onExited={finishClose}
           >
             {children}
@@ -128,6 +144,7 @@ export function QuickPreviewRoot({
             options={options}
             onRequestClose={onRequestClose}
             closing={closing}
+            onEntered={fireOpenEnd}
             onExited={finishClose}
           >
             {children}

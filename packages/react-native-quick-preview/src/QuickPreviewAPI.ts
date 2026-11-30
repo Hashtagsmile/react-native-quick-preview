@@ -4,7 +4,11 @@ import type React from 'react'
 
 // Persist across Fast Refresh / HMR
 const STORE = Symbol.for('rnqp.controller')
-type Store = { controller: QuickPreviewController | null }
+type Store = {
+  controller: QuickPreviewController | null
+  /** Every mounted provider's controller, oldest first. */
+  mounted?: QuickPreviewController[]
+}
 const g = globalThis as Record<symbol, Store | undefined>
 const store: Store = g[STORE] ?? (g[STORE] = { controller: null })
 
@@ -31,9 +35,27 @@ function warn() {
  * ```
  */
 export const QuickPreview = {
-  /** @internal Registered by `<PreviewProvider />`. Not part of the public API. */
+  /** @internal Replaces the controller outright (tests). Not part of the public API. */
   _set(c: QuickPreviewController | null) {
     store.controller = c
+    store.mounted = c ? [c] : []
+  },
+
+  /**
+   * @internal Called by each `<PreviewProvider />` while it is mounted. The most
+   * recently mounted one handles the static calls; unmounting it hands them back
+   * to the one before, instead of leaving the handle empty. Returns the
+   * unregister function.
+   */
+  _register(c: QuickPreviewController) {
+    const mounted = (store.mounted ??= [])
+    mounted.push(c)
+    store.controller = c
+    return () => {
+      const i = mounted.lastIndexOf(c)
+      if (i >= 0) mounted.splice(i, 1)
+      if (store.controller === c) store.controller = mounted[mounted.length - 1] ?? null
+    }
   },
 
   /**

@@ -2,9 +2,9 @@ import React from 'react'
 import { ScrollView, ScrollViewProps } from 'react-native'
 
 /**
- * A gesture-aware `ScrollView` for use inside preview content. Use it instead of
- * a plain `ScrollView` so that scrolling the content and the swipe-to-dismiss
- * gesture don't fight each other. Accepts all `ScrollViewProps`.
+ * A `ScrollView` for scrollable preview content: React Native's `ScrollView`
+ * with `nestedScrollEnabled`. The sheet never grows taller than the screen,
+ * so long content scrolls inside it. Accepts all `ScrollViewProps`.
  *
  * @example
  * ```tsx
