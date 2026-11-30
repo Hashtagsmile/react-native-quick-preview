@@ -4,6 +4,14 @@ All notable changes to `react-native-quick-preview` are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.1.2] - 2026-11-30
+
+Documentation only — no library code changes.
+
+### Changed
+
+- The README now lists Bluesky's `@bsky.app/peek-menu` alongside `Link.Preview`, zeego and `react-native-ios-context-menu` as an iOS-only peek (it renders a passthrough view on Android), and shows how its API maps onto this one.
+
 ## [2.1.1] - 2026-11-27
 
 Documentation only — no library code changes. Published so the README on npm matches the one on GitHub.
@@ -128,6 +136,7 @@ Initial public release.
 
 - `<QuickPreview>` controlled modal component with fade/scale animations, swipe-to-close, backdrop press handling, light/dark theme, and long-press-to-open examples.
 
+[2.1.2]: https://github.com/Hashtagsmile/react-native-quick-preview/compare/v2.1.1...v2.1.2
 [2.1.1]: https://github.com/Hashtagsmile/react-native-quick-preview/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/Hashtagsmile/react-native-quick-preview/compare/v2.0.2...v2.1.0
 [2.0.2]: https://github.com/Hashtagsmile/react-native-quick-preview/compare/v2.0.1...v2.0.2

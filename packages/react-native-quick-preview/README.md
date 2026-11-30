@@ -7,7 +7,7 @@
 
 **The iOS long-press peek, on Android too.** Long-press an item and a preview of it grows out of your finger, with a context menu underneath. It looks and behaves the same on iOS and Android, shows any React content, and works in Expo Go because it has no native code.
 
-Expo Router's `Link.Preview`, zeego and `react-native-ios-context-menu` all stop at iOS. This library gives you the same peek and menu on both platforms, with one component.
+Expo Router's `Link.Preview`, zeego, `react-native-ios-context-menu` and Bluesky's `@bsky.app/peek-menu` all stop at iOS. This library gives you the same peek and menu on both platforms, with one component.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Hashtagsmile/react-native-quick-preview/main/demo-android.gif" width="31%" alt="Android — long-press a photo: the peek grows out of it with a context menu underneath" />
@@ -67,7 +67,7 @@ That's it: a long-press peek with a context menu, on iOS and Android, in Expo Go
 
 ## Why use it
 
-- **Android parity.** The peek-with-a-menu is an iOS system feature, so the native options (`Link.Preview`, zeego, `react-native-ios-context-menu`) are iOS-only. This renders the same peek and menu on both platforms.
+- **Android parity.** The peek-with-a-menu is an iOS system feature, so the native options (`Link.Preview`, zeego, `react-native-ios-context-menu`, `@bsky.app/peek-menu`) are iOS-only. This renders the same peek and menu on both platforms.
 - **Any content.** You render the preview: a product card, a post, a profile, a file. It isn't tied to a route or a native menu.
 - **No native build.** Pure JS on top of Reanimated and Gesture Handler. Works in Expo Go, needs no prebuild or config plugin.
 - **Callable from anywhere.** A hook, or a static `QuickPreview.present(<Card />)` that works from a store, a service or a notification handler.
@@ -97,6 +97,8 @@ If you already use an iOS-only peek and need it on Android too, the pieces map r
 | `ContextMenu.Item` + `onSelect` | `Link.MenuAction` + `onPress` | `actions: [{ title, onPress }]` |
 | `destructive` item | `destructive` action | `destructive: true` |
 | tap the preview | tap the preview (navigates to `href`) | `onPreviewPress` |
+
+Bluesky's `@bsky.app/peek-menu` maps the same way: the children of `PeekMenu.Trigger` are your item, its `preview` becomes `renderPreview` (any element, not only an image or a link card), `PeekMenu.MenuItem` with `onSelect` becomes `actions`, and `onPreviewPress` keeps its name.
 
 You can also keep the native library on iOS and use this one on Android only, by choosing the component with `Platform.OS`. Using this one on both platforms gives you a single code path and the same look everywhere.
 
