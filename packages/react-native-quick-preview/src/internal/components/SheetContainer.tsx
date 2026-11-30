@@ -65,7 +65,12 @@ export function SheetContainer({
         // The exit animation continues the slide from the finger's position.
         runOnJS(onRequestClose)()
       } else {
-        translateY.value = withTiming(0, { duration: 240, easing: Easing.out(Easing.cubic) })
+        // A drag during the slide-in cancels it; settling back is then the end
+        // of the entrance (the root ignores a second report).
+        const entered = () => onEntered?.()
+        translateY.value = withTiming(0, { duration: 240, easing: Easing.out(Easing.cubic) }, (finished) => {
+          if (finished) runOnJS(entered)()
+        })
       }
     })
 
@@ -122,7 +127,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     elevation: 3,
   },
-  content: { flexShrink: 1, overflow: 'hidden' },
+  content: { flexGrow: 1, flexShrink: 1, overflow: 'hidden' },
   grabber: {
     alignSelf: 'center',
     width: 40,

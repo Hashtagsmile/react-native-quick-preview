@@ -6,7 +6,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [2.2.0] - 2026-11-30
 
-Fixes from running every option on the iOS simulator and in a browser (Expo SDK 54), each reproduced before and checked after. A minor version because four of them change what an app can observe; see the notes on each.
+Two menu features, and fixes from running every option on the iOS simulator and in a browser (Expo SDK 54), each reproduced before and checked after. A minor version because some of them change what an app can observe; see the notes on each. None of it has been run on an Android device yet.
+
+### Added
+
+- **Menu sections.** `actions` also takes `{ title?, actions: [...] }` groups: their rows are set apart by a wider gap, under an optional heading. Plain actions next to each other form a section of their own, so existing `actions` arrays render as before. New types: `QuickPreviewActionGroup`, `QuickPreviewMenuItem`.
+- **Press and slide.** As in the native menu, the finger that long-pressed an item can stay down, slide onto a menu row (it's highlighted) and lift to choose it. Lifting anywhere else, or without having moved, chooses nothing. Lists still scroll: the slide only starts once the long press has fired.
 
 ### Fixed
 
@@ -15,11 +20,11 @@ Fixes from running every option on the iOS simulator and in a browser (Expo SDK 
 - **VoiceOver reads "Show preview".** iOS names a custom accessibility action after its `name`, so the long-press action was read out as "longpress". On iOS it's now named after `accessibilityPreviewLabel`; Android keeps its standard long-click action with the label.
 - **`dismissOnPanDown: false` really stops the swipe.** A fast downward flick still closed the sheet. The pan is now off, so the sheet doesn't move at all.
 - **The sheet fits on screen.** With tall content it grew past the top of the screen, and a `QuickPreviewScrollView` inside had no bounded height to scroll in. It's now never taller than the screen below the status bar. When content is cut (by that or by `size`), the menu stays visible instead of being clipped off the bottom.
-- **`dismissOnBackdropPress: false` blocks the app behind.** The dimmed area let taps and scrolls through to the app under the preview. It now takes them and does nothing.
-- **`PreviewProvider defaultOptions` apply everywhere.** `QuickPreviewPressable` overrode `variant` and `dismissOnBackdropPress` with its own values, and `QuickPreviewComponent` ignored the defaults entirely.
+- **`dismissOnBackdropPress: false` blocks the app behind.** The dimmed area let taps and scrolls through to the app under the preview. It now takes them and does nothing. The backdrop's tap is also a gesture-handler gesture now: on Android, gesture-handler skips a view without a gesture of its own, so a tap on the dim could also run a gesture-handler gesture of the app underneath. (That one is from reading gesture-handler's Android source; it hasn't been run on a device.)
+- **`PreviewProvider defaultOptions` apply everywhere.** `QuickPreviewPressable` overrode `variant` with its own value, and `QuickPreviewComponent` ignored the defaults entirely. One exception stays on purpose: a `QuickPreviewPressable` peek closes on a tap outside it unless its own `previewOptions` say otherwise, because on iOS that tap may be its only way out.
 - **Android back closes the preview first.** The provider's listener was registered once at mount, so any navigator that subscribed later handled back first and popped the screen under an open preview. The listener is now added when a preview opens. `QuickPreviewComponent` gets the same, and calls `onClose` on back as its docs said.
 - **TalkBack stays inside the preview.** `accessibilityViewIsModal` only works on iOS; on Android the app behind the preview is now hidden from TalkBack while one is open.
-- **`onOpenEnd` fires when the preview has arrived**, at the end of the card's or sheet's entrance (about 300 ms), not after a 180 ms fade while it was still moving. It no longer fires after a close has started.
+- **`onOpenEnd` fires when the preview has arrived**, at the end of the card's or sheet's entrance (about 300 ms), not after a 180 ms fade while it was still moving. It no longer fires after a close has started, and a sheet grabbed during its slide-in reports it once it settles back. When `present()` replaces an open preview, the old one's close callbacks still come before the new one's `onOpenStart`.
 - **`present()` with nothing to show** (`null`, `undefined`, `false`) closes instead of reporting an open preview that never renders, which also swallowed the next back press.
 - **Two `PreviewProvider`s**: unmounting the inner one left the static `QuickPreview` handle empty. It now falls back to the outer one.
 - **A `close()` right after `present()`** with an `origin` could be overridden by the entrance still waiting on its measurement.
@@ -28,6 +33,8 @@ Fixes from running every option on the iOS simulator and in a browser (Expo SDK 
 ### Changed
 
 - The open announcement uses `accessibilityLabel` when you pass one ("Product opened" instead of "Quick preview opened").
+- On the web, the menu rows are `button`s and the menu container has no `menu` role (a web menu must contain menuitems).
+- In a sheet with a fixed height (`containerStyle` `height`), the content fills the space and the menu sits at the bottom. Content positioned `absolute` at the top level of a sheet is placed within the content area, between the grabber and the menu.
 - Docs: shadows on `containerStyle` need `boxShadow` (the container clips, which hides the older `shadow*` props on iOS); the sheet's top corners and vertical padding take the longhand props; `accessibilityRole` is read by web screen readers only; `QuickPreviewScrollView` is described as what it is, a `ScrollView` with `nestedScrollEnabled`.
 
 ## [2.1.3] - 2026-11-30

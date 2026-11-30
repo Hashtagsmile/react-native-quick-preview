@@ -37,6 +37,30 @@ export type QuickPreviewAction = {
 }
 
 /**
+ * A section of the context menu: its rows, set apart from the rest by a wider
+ * gap, with an optional heading. Plain actions next to each other form a
+ * section of their own.
+ *
+ * @example
+ * ```tsx
+ * actions: [
+ *   { title: 'Add to cart', onPress: add },
+ *   { title: 'Share', onPress: share },
+ *   { title: 'Manage', actions: [{ title: 'Not interested', destructive: true, onPress: hide }] },
+ * ]
+ * ```
+ */
+export type QuickPreviewActionGroup = {
+  /** Optional heading shown above the section's rows. */
+  title?: string
+  /** The rows in this section. */
+  actions: QuickPreviewAction[]
+}
+
+/** An entry in `actions`: a row, or a section of rows. */
+export type QuickPreviewMenuItem = QuickPreviewAction | QuickPreviewActionGroup
+
+/**
  * The on-screen rect (window coordinates, as returned by `measureInWindow`) of
  * the element the preview was opened from. When set, the popover grows out of
  * this rect instead of fading in at the center. `QuickPreviewPressable` sets it
@@ -108,8 +132,9 @@ export type QuickPreviewOptions = {
   /**
    * Context-menu actions rendered with the preview — below the popover card,
    * or at the bottom of the sheet. Works identically on iOS and Android.
+   * Group rows into sections with `{ title?, actions: [...] }`.
    */
-  actions?: QuickPreviewAction[]
+  actions?: QuickPreviewMenuItem[]
   /**
    * Grow the popover out of this rect (window coordinates). Set automatically
    * by `QuickPreviewPressable`; pass it yourself when presenting imperatively
@@ -141,7 +166,10 @@ export type QuickPreviewOptions = {
    * dismissal still works on top of it.
    */
   renderBackdrop?: () => React.ReactNode
-  /** Names the preview in the announcement when it opens ("Product opened"). */
+  /**
+   * Accessibility label of the preview container. `present()` also uses it in
+   * the announcement when the preview opens ("Product opened").
+   */
   accessibilityLabel?: string
   /**
    * Role of the preview container. Web screen readers use it; on iOS and

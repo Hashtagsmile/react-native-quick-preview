@@ -61,6 +61,15 @@ afterEach(() => {
   jest.restoreAllMocks()
 })
 
+// Every single gesture handed to a detector, with composed ones flattened.
+type MockGesture = { config: Record<string, unknown>; gestures?: MockGesture[] }
+function allGestures(): MockGesture[] {
+  const out: MockGesture[] = []
+  const walk = (g: MockGesture) => (g.gestures ? g.gestures.forEach(walk) : out.push(g))
+  mockGestures.forEach(g => walk(g as MockGesture))
+  return out
+}
+
 const a11y = (name: string) => ({ nativeEvent: { actionName: name } })
 const styleOf = (label: string) => StyleSheet.flatten(screen.getByLabelText(label).props.style)
 
@@ -74,6 +83,8 @@ describe('action menu on web', () => {
       </QuickPreviewRoot>
     )
     expect(screen.getByLabelText('Share').props.accessibilityRole).toBe('button')
+    // and the container isn't a "menu", which must contain menuitems
+    expect(screen.UNSAFE_queryAllByProps({ accessibilityRole: 'menu' })).toHaveLength(0)
   })
 
   it('is a menuitem on iOS and Android', () => {
@@ -116,9 +127,19 @@ describe('QuickPreviewPressable', () => {
   // A release between 220 ms and the long-press delay fired nothing.
   it('treats any release before the long press as a tap', () => {
     render(<PreviewProvider>{item({ delay: 800 })}</PreviewProvider>)
-    const exclusive = mockGestures.find(g => Array.isArray(g.gestures)) as { gestures: Array<{ config: Record<string, unknown> }> }
-    const tap = exclusive.gestures.find(g => 'maxDurationMs' in g.config)
+    const tap = allGestures().find(g => 'maxDurationMs' in g.config)
     expect(tap?.config.maxDurationMs).toBe(800)
+  })
+
+  // A provider-wide dismissOnBackdropPress: false left a peek with no way out
+  // on iOS: the backdrop is the way to close a peek.
+  it('can always be closed from the backdrop, whatever the provider defaults', () => {
+    jest.useFakeTimers()
+    render(<PreviewProvider defaultOptions={{ dismissOnBackdropPress: false }}>{item()}</PreviewProvider>)
+    act(() => fireEvent(screen.getByLabelText('Item'), 'accessibilityAction', a11y('Show preview')))
+    act(() => jest.advanceTimersByTime(150))
+    expect(screen.getByLabelText('Close preview')).toBeTruthy()
+    jest.useRealTimers()
   })
 
   // A provider default of variant 'sheet' was overridden with 'popover'.

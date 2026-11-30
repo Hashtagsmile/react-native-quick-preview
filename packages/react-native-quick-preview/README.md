@@ -184,8 +184,8 @@ import { QuickPreviewPressable } from 'react-native-quick-preview'
 | `renderPreview` | `() => ReactNode`, **required**. The peek content, rendered when the long-press fires. |
 | `onPress` | `() => void`. A normal tap on the item. |
 | `onPreviewPress` | `() => void`. A tap on the open peek ("peek and pop"): the peek closes first, then this runs. |
-| `actions` | `QuickPreviewAction[]`. Context-menu rows under the peek. |
-| `previewOptions` | `Partial<QuickPreviewOptions>`. Any `present()` option, e.g. `{ variant: 'sheet' }`, `size` or `colorScheme`. |
+| `actions` | `QuickPreviewMenuItem[]`. Context-menu rows under the peek, optionally grouped into sections. |
+| `previewOptions` | `Partial<QuickPreviewOptions>`. Any `present()` option, e.g. `{ variant: 'sheet' }`, `size` or `colorScheme`. A peek closes on a tap outside it unless `previewOptions` sets `dismissOnBackdropPress: false`; a provider-wide default doesn't turn that off. |
 | `animateFromItem` | `boolean`, default `true`. Grow the peek out of the item (popover variant). |
 | `delay` | `number`, default `350`. Long-press delay in ms. |
 | `scale` | `number`, default `0.98`. How far the item shrinks while pressed. |
@@ -216,6 +216,22 @@ Pass `actions` and the preview gets a menu: under the popover card, or at the bo
 ```
 
 Each action takes `title`, `onPress`, and optionally `icon` (any element, shown at the trailing edge), `destructive` (red) and `disabled`. With `present()`, pass them as `present(node, { actions })`.
+
+**Sections.** Put rows in a `{ title?, actions }` group to set them apart with a wider gap, and an optional heading. Plain actions next to each other form a section of their own.
+
+```tsx
+actions={[
+  { title: 'Share', onPress: share },
+  { title: 'Copy link', onPress: copyLink },
+  { title: 'Organize', actions: [
+    { title: 'Pin', onPress: pin },
+    { title: 'Move to folder', onPress: move },
+  ] },
+  { actions: [{ title: 'Delete', destructive: true, onPress: remove }] },
+]}
+```
+
+**Press and slide.** As in the native menu, the finger that opened the peek can stay down, slide onto a row and lift to choose it. The row under the finger is highlighted, and lifting anywhere else chooses nothing. A plain tap on a row works too.
 
 ## Grow from the item
 
@@ -250,7 +266,7 @@ present(<Card />, {
 })
 ```
 
-`defaultOptions` on `PreviewProvider` sets defaults for every preview: `present()`, `QuickPreviewPressable` and `QuickPreviewComponent`. Options passed to any of them override the defaults.
+`defaultOptions` on `PreviewProvider` sets defaults for every preview: `present()`, `QuickPreviewPressable` and `QuickPreviewComponent`. Options passed to any of them override the defaults. One exception: a `QuickPreviewPressable` peek always closes on a tap outside it, unless its own `previewOptions` say otherwise, because on iOS that tap may be its only way out.
 
 For a shadow on the container, use `boxShadow` (e.g. `containerStyle: { boxShadow: '0 12px 24px rgba(0,0,0,0.3)' }`). The container clips its content so images follow the rounded corners, and on iOS that clipping hides the older `shadowColor` / `shadowOpacity` / `shadowRadius` props.
 
@@ -304,13 +320,13 @@ Available from `useQuickPreview()` and the static `QuickPreview`. Presents `node
 | `size` | `'auto' \| number \| { maxHeight?, maxWidth? }`, default `'auto'`. A number caps the height, an object caps height and/or width, `'auto'` fits the content. The sheet is never taller than the screen below the status bar, and its menu stays visible when the content is cut. |
 | `dismissOnBackdropPress` | `boolean`, default `true`. Close when the area outside the preview is tapped. With `false`, that tap does nothing; the app behind the preview never gets it. |
 | `dismissOnPanDown` | `boolean`, default `true`. Close on a swipe down (sheet only). With `false`, the sheet doesn't move at all. |
-| `actions` | `QuickPreviewAction[]`. Context-menu rows: under the popover, or at the bottom of the sheet. |
+| `actions` | `QuickPreviewMenuItem[]`. Context-menu rows (or `{ title?, actions }` sections): under the popover, or at the bottom of the sheet. |
 | `origin` | `{ x, y, width, height }`. Grow the popover out of this window rect. `QuickPreviewPressable` sets it for you; the sheet ignores it. |
 | `colorScheme` | `'light' \| 'dark' \| 'system'`, default `'light'`. Palette for the built-in container, menu and backdrop. |
 | `containerStyle` | `StyleProp<ViewStyle>`. Extra style for the popover card or the sheet. |
 | `backdropColor` | `string`, default `rgba(0,0,0,0.5)` (light) or `rgba(0,0,0,0.6)` (dark). |
 | `renderBackdrop` | `() => ReactNode`. Custom backdrop, e.g. a blur view. Tapping it still closes the preview. |
-| `accessibilityLabel` | `string`. Names the preview in the announcement when it opens ("Product opened"). |
+| `accessibilityLabel` | `string`. Label of the preview container, also used in the announcement when it opens ("Product opened"). |
 | `accessibilityRole` | `AccessibilityRole`. Role of the preview container. Web screen readers use it; on iOS and Android the container isn't a focusable element, so it isn't read out. |
 | `onOpenStart`, `onOpenEnd` | `() => void`. The open animation starts / finishes (the card or sheet has fully arrived). |
 | `onCloseStart`, `onCloseEnd` | `() => void`. The close animation starts / finishes (the preview is unmounted). |
@@ -337,14 +353,14 @@ Both `useQuickPreview()` and the static `QuickPreview` expose:
 | `QuickPreviewScrollView` | ScrollView for scrollable preview content |
 | `QuickPreviewComponent` | Low-level headless component, for fully custom hosts |
 
-TypeScript types: `QuickPreviewOptions`, `QuickPreviewVariant`, `QuickPreviewSize`, `QuickPreviewController`, `QuickPreviewAction`, `QuickPreviewColorScheme`, `QuickPreviewOrigin`.
+TypeScript types: `QuickPreviewOptions`, `QuickPreviewVariant`, `QuickPreviewSize`, `QuickPreviewController`, `QuickPreviewAction`, `QuickPreviewActionGroup`, `QuickPreviewMenuItem`, `QuickPreviewColorScheme`, `QuickPreviewOrigin`.
 
 ## Accessibility
 
 A long-press is hard to perform with VoiceOver or TalkBack, so `QuickPreviewPressable` exposes the peek as an accessibility action. Screen-reader users get **"Show preview"** (rename it with `accessibilityPreviewLabel`) next to the normal activate action, which runs `onPress`.
 
 Also:
-- Open and close are announced via `AccessibilityInfo.announceForAccessibility`, using your `accessibilityLabel` when you pass one.
+- `present()` and `QuickPreviewPressable` announce opening ("Product opened", from your `accessibilityLabel`, or "Quick preview opened") and closing ("Quick preview closed") via `AccessibilityInfo.announceForAccessibility`. `QuickPreviewComponent` doesn't announce.
 - While open, focus stays inside the preview: on iOS through `accessibilityViewIsModal`, on Android by hiding the app behind it from TalkBack.
 - The backdrop is an accessible "Close preview" button. The Android back button closes the preview, including `QuickPreviewComponent`, before any navigator gets it.
 - Action rows are `menuitem`s (`button`s on the web) with their titles as labels, and disabled rows report it.
@@ -379,7 +395,8 @@ The example app is on **Expo SDK 58** (React Native 0.88, Reanimated 4.7, Gestur
 Be clear-eyed about what this is and isn't:
 
 - **It's a re-creation, not the native OS peek.** On iOS, `react-native-ios-context-menu` and Expo Router's `Link.Preview` use the system `UIContextMenuInteraction` (system blur, morph, tuned haptics). This library re-creates that feel (grow-from-item, menu) with Reanimated. It's close, not pixel-identical. If you're iOS-only and want native fidelity, use one of those instead (see [Why use it](#why-use-it)).
-- **The menu is one level.** Actions are flat rows; there are no submenus, and you can't slide your finger onto an action without lifting it as you can in the native menu.
+- **The menu is one level.** Rows can be grouped into sections, but there are no submenus.
+- **No selection haptics while sliding.** The native menu ticks as the finger crosses rows; here only `onLongPressStart` is a hook for haptics.
 - **Haptics aren't automatic.** Native context menus fire system haptics for free; here you wire them via `onLongPressStart` (one line — see `QuickPreviewPressable`).
 - **One preview at a time.** Calling `present()` while a preview is open replaces the content; previews don't stack.
 - **Light theme by default.** Opt into `colorScheme: 'system'` (or `'dark'`). The default stays light so upgrading from 2.0 doesn't change your app's look.

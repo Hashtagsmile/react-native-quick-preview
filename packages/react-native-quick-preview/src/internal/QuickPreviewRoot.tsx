@@ -12,6 +12,12 @@ import { usePalette } from './theme'
 // the preview unmounts if that callback never arrives (unusual hosts, tests).
 const EXIT_FALLBACK_MS = 400
 
+// Close reports of roots that unmounted without an exit animation, deferred a
+// tick (see the mount effect). A root that opens runs the others first, so a
+// replaced preview still reports its close before the new one reports its open.
+type PendingReport = { timer: ReturnType<typeof setTimeout>; run: () => void }
+const pendingCloseReports = new Set<PendingReport>()
+
 export function QuickPreviewRoot({
   options,
   onRequestClose,
@@ -57,14 +63,23 @@ export function QuickPreviewRoot({
 
   const closeStartedRef = React.useRef(false)
   const closedRef = React.useRef(false)
+  const openStartedRef = React.useRef(false)
+  const openEndPendingRef = React.useRef(false)
   const openEndedRef = React.useRef(false)
   const onClosedRef = React.useRef(onClosed)
   onClosedRef.current = onClosed
 
   // Called by the container when its entrance has finished, which is when the
-  // preview is visibly open. Not after a close has begun, and only once.
+  // preview is visibly open. Not after a close has begun, and only once. An
+  // entrance can report before this root's own mount effect has run (child
+  // effects run first, and animation mocks finish synchronously): it waits for
+  // onOpenStart then.
   const fireOpenEnd = React.useCallback(() => {
     if (openEndedRef.current || closeStartedRef.current) return
+    if (!openStartedRef.current) {
+      openEndPendingRef.current = true
+      return
+    }
     openEndedRef.current = true
     cbs.current.onOpenEnd?.()
   }, [])
@@ -79,23 +94,45 @@ export function QuickPreviewRoot({
   // StrictMode (development only) unmounts and remounts every effect once. The
   // unmount report is deferred a tick so that remount can cancel it, instead of
   // reporting a close and a second open that never happened.
-  const unmountReportRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+  const unmountReportRef = React.useRef<PendingReport | null>(null)
 
   React.useEffect(() => {
-    if (unmountReportRef.current) {
-      clearTimeout(unmountReportRef.current)
+    const own = unmountReportRef.current
+    if (own) {
+      // StrictMode's remount: the unmount never happened.
+      clearTimeout(own.timer)
+      pendingCloseReports.delete(own)
       unmountReportRef.current = null
     } else {
+      // A preview this one replaced reports its close first.
+      for (const other of [...pendingCloseReports]) {
+        clearTimeout(other.timer)
+        other.run()
+      }
+      // A root shown again after a reported close (React's <Activity>) is a
+      // new open with its own close to report.
+      closeStartedRef.current = false
+      closedRef.current = false
+      openEndedRef.current = false
       cbs.current.onOpenStart?.()
+      openStartedRef.current = true
+      if (openEndPendingRef.current) fireOpenEnd()
     }
     opacity.value = withTiming(1, { duration: 180 })
     return () => {
       // Unmounted without an exit animation (provider unmounted, headless
       // component hidden): still report the close.
-      unmountReportRef.current = setTimeout(() => {
-        if (!closeStartedRef.current) cbs.current.onCloseStart?.()
-        if (!closedRef.current) cbs.current.onCloseEnd?.()
-      }, 0)
+      const report: PendingReport = {
+        timer: setTimeout(() => report.run(), 0),
+        run: () => {
+          pendingCloseReports.delete(report)
+          unmountReportRef.current = null
+          if (!closeStartedRef.current) cbs.current.onCloseStart?.()
+          if (!closedRef.current) cbs.current.onCloseEnd?.()
+        },
+      }
+      pendingCloseReports.add(report)
+      unmountReportRef.current = report
     }
     // run once (mount-only effect)
   }, [])

@@ -9,7 +9,13 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 import { QuickPreview } from '../QuickPreviewAPI'
-import type { QuickPreviewAction, QuickPreviewOptions } from '../types'
+import { menuDrag } from '../internal/menuDrag'
+import type { QuickPreviewMenuItem, QuickPreviewOptions } from '../types'
+
+// How far the finger must travel after the peek opens before a release counts
+// as choosing a row: lifting in place never picks a row that happens to have
+// appeared under the finger.
+const SLIDE_SLOP = 10
 
 export type QuickPreviewPressableProps = {
   children: React.ReactNode
@@ -28,9 +34,10 @@ export type QuickPreviewPressableProps = {
   previewOptions?: Partial<QuickPreviewOptions>
   /**
    * Context-menu actions shown with the preview. Shorthand for
-   * `previewOptions.actions`.
+   * `previewOptions.actions`. As in the native menu, the finger that opened the
+   * peek can slide onto a row and lift to choose it.
    */
-  actions?: QuickPreviewAction[]
+  actions?: QuickPreviewMenuItem[]
   /**
    * Grow the preview out of this item (native peek feel) instead of fading in
    * at the center. Applies to the popover variant. Default true
@@ -107,10 +114,13 @@ export function QuickPreviewPressable({
 
   const openPreview = () => {
     onLongPressStart?.()
-    // No variant or dismissOnBackdropPress here: the built-in defaults already
-    // apply, and spelling them out would override PreviewProvider defaultOptions.
+    // A peek always closes on a tap outside it, even when PreviewProvider
+    // defaultOptions turn that off for other previews: it may have no other way
+    // out on iOS. previewOptions can still change it. The variant is left to
+    // defaultOptions.
     const present = (origin?: QuickPreviewOptions['origin']) =>
       QuickPreview.present(buildPreview(), {
+        dismissOnBackdropPress: true,
         ...(actions ? { actions } : null),
         ...(origin ? { origin } : null),
         ...previewOptions,
@@ -163,7 +173,31 @@ export function QuickPreviewPressable({
       if (onPress) runOnJS(onPress)()
     })
 
-  const gesture = Gesture.Exclusive(longPress, tap)
+  // Press-and-slide. The long press can't follow the finger: gesture-handler
+  // cancels it once the finger moves 10 pt, even after it fired. This pan
+  // starts only when the long press does (and fails if the finger moves
+  // first, so lists still scroll), then reports where the finger is.
+  const slid = useSharedValue(false)
+  const hover = (x: number, y: number) => menuDrag.hover(x, y)
+  const release = (x: number, y: number) => menuDrag.release(x, y)
+  const cancelSlide = () => menuDrag.cancel()
+  const slide = Gesture.Pan()
+    .enabled(!disabled)
+    .activateAfterLongPress(delay)
+    .onStart(() => {
+      slid.value = false
+    })
+    .onUpdate(e => {
+      if (!slid.value && Math.hypot(e.translationX, e.translationY) < SLIDE_SLOP) return
+      slid.value = true
+      runOnJS(hover)(e.absoluteX, e.absoluteY)
+    })
+    .onEnd(e => {
+      if (slid.value) runOnJS(release)(e.absoluteX, e.absoluteY)
+      else runOnJS(cancelSlide)()
+    })
+
+  const gesture = Gesture.Simultaneous(Gesture.Exclusive(longPress, tap), slide)
 
   // iOS on the New Architecture names a custom accessibility action after its
   // `name` and ignores `label` (RCTViewComponentView), so VoiceOver would say
