@@ -178,7 +178,7 @@ describe('press and slide', () => {
       </PreviewProvider>
     )
     act(() => QuickPreview.present(<Text>peek</Text>, { actions: [{ title: 'Share', onPress: share }] }))
-    type Pan = { config: Record<string, unknown>; handlers: Record<string, (e?: object) => void> }
+    type Pan = { config: Record<string, unknown>; handlers: Record<string, (e?: object, success?: boolean) => void> }
     const flat: Pan[] = []
     const walk = (g: Pan & { gestures?: Pan[] }) => (g.gestures ? g.gestures.forEach(walk) : flat.push(g))
     mockGestures.forEach(g => walk(g as Pan))
@@ -187,17 +187,17 @@ describe('press and slide', () => {
 
     // Still over the row, but the finger barely moved: lifting chooses nothing.
     act(() => {
-      pan.handlers.onStart?.()
+      pan.handlers.onStart?.({ absoluteX: 48, absoluteY: 137 })
       pan.handlers.onUpdate?.({ translationX: 2, translationY: 3, absoluteX: 50, absoluteY: 140 })
-      pan.handlers.onEnd?.({ absoluteX: 50, absoluteY: 140 })
+      pan.handlers.onEnd?.({ absoluteX: 50, absoluteY: 140 }, true)
     })
     expect(share).not.toHaveBeenCalled()
 
     // A real slide onto the row and a release on it chooses it.
     act(() => {
-      pan.handlers.onStart?.()
+      pan.handlers.onStart?.({ absoluteX: 50, absoluteY: 100 })
       pan.handlers.onUpdate?.({ translationX: 0, translationY: 40, absoluteX: 50, absoluteY: 140 })
-      pan.handlers.onEnd?.({ absoluteX: 50, absoluteY: 140 })
+      pan.handlers.onEnd?.({ absoluteX: 50, absoluteY: 140 }, true)
     })
     expect(share).toHaveBeenCalledTimes(1)
   })

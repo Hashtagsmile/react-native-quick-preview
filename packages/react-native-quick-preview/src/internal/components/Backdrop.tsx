@@ -1,8 +1,6 @@
 import React from 'react'
-import { StyleSheet, View } from 'react-native'
-import type { AccessibilityActionEvent } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
-import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 
 export function Backdrop({
   onPress,
@@ -31,42 +29,32 @@ export function Backdrop({
   const interactive = dismissOnBackdropPress && !!onPress
 
   // The backdrop takes every touch outside the preview, so the app behind it
-  // can't be used while it's dimmed (the root is also modal for screen
-  // readers); dismissOnBackdropPress only decides whether a tap closes. The
-  // tap is a gesture-handler gesture, always enabled: on Android,
-  // gesture-handler looks past a view that has no gesture of its own and would
-  // still run the app's gestures under the dim.
-  const tap = Gesture.Tap()
-    .runOnJS(true)
-    .onEnd((_e, success) => {
-      if (success && interactive) onPress?.()
-    })
-
-  const onAccessibilityAction = (e: AccessibilityActionEvent) => {
-    if (e.nativeEvent.actionName === 'activate') onPress?.()
-  }
-
+  // can't be used while it's dimmed; dismissOnBackdropPress only decides
+  // whether a tap closes. It is React Native's Pressable, not a gesture-handler
+  // tap: that one swallowed the next touch after closing on iOS with
+  // gesture-handler 3, gave up on a press held over 500 ms, was out of reach of
+  // web screen readers and did nothing inside a <Modal> without its own
+  // gesture-handler root.
+  //
+  // The tap target carries a background colour. On Android, gesture-handler
+  // stops looking for a gesture at a view without one only if that view has a
+  // background; past a bare one it would still run a gesture-handler gesture of
+  // the app under the dim.
   return (
-    <GestureDetector gesture={tap}>
-      <Animated.View
-        style={[StyleSheet.absoluteFill, style]}
-        pointerEvents="auto"
+    <Animated.View style={[StyleSheet.absoluteFill, style]} pointerEvents="auto">
+      <Pressable
+        style={[StyleSheet.absoluteFill, { backgroundColor: renderBackdrop ? 'transparent' : color }]}
+        onPress={interactive ? onPress : undefined}
         // A screen-reader "Close preview" button when the backdrop closes.
         accessible={interactive}
         accessibilityRole={interactive ? 'button' : undefined}
         accessibilityLabel={interactive ? 'Close preview' : undefined}
-        accessibilityActions={interactive ? [{ name: 'activate' }] : undefined}
-        onAccessibilityAction={interactive ? onAccessibilityAction : undefined}
-        onAccessibilityTap={interactive ? onPress : undefined}
-      >
-        {renderBackdrop ? (
-          <View style={StyleSheet.absoluteFill} pointerEvents="none">
-            {renderBackdrop()}
-          </View>
-        ) : (
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: color }]} pointerEvents="none" />
-        )}
-      </Animated.View>
-    </GestureDetector>
+      />
+      {renderBackdrop ? (
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          {renderBackdrop()}
+        </View>
+      ) : null}
+    </Animated.View>
   )
 }

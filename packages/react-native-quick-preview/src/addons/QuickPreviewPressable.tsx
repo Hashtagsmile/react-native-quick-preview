@@ -1,5 +1,5 @@
 import React from 'react'
-import { Platform, Pressable } from 'react-native'
+import { AccessibilityInfo, Platform, Pressable } from 'react-native'
 import type { AccessibilityActionEvent, StyleProp, View, ViewStyle } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
@@ -9,6 +9,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 import { QuickPreview } from '../QuickPreviewAPI'
+import { QuickPreviewDefaultsContext } from '../context'
 import { menuDrag } from '../internal/menuDrag'
 import type { QuickPreviewMenuItem, QuickPreviewOptions } from '../types'
 
@@ -16,6 +17,12 @@ import type { QuickPreviewMenuItem, QuickPreviewOptions } from '../types'
 // as choosing a row: lifting in place never picks a row that happens to have
 // appeared under the finger.
 const SLIDE_SLOP = 10
+
+// How far the finger may drift before the long press gives up. Android uses its
+// touch slop (8 dp) for its own long presses, and so does gesture-handler's
+// pan there: with the long press's default 10 dp, a drift between the two
+// opened the peek with press-and-slide already failed.
+const longPressMaxDist = () => (Platform.OS === 'android' ? 8 : 10)
 
 export type QuickPreviewPressableProps = {
   children: React.ReactNode
@@ -91,6 +98,19 @@ export function QuickPreviewPressable({
 }: QuickPreviewPressableProps) {
   const s = useSharedValue(1)
   const ref = React.useRef<View>(null)
+  const defaults = React.useContext(QuickPreviewDefaultsContext)
+
+  // Hiding the app from the screen reader while the preview is open takes its
+  // focus off this item; give it back when the preview has closed.
+  const refocus = () => {
+    const node = ref.current
+    if (!node || Platform.OS === 'web') return
+    AccessibilityInfo.isScreenReaderEnabled()
+      .then(on => {
+        if (on) AccessibilityInfo.sendAccessibilityEvent(node, 'focus')
+      })
+      .catch(() => {})
+  }
 
   // Runs on the JS thread: renderPreview() creates React elements, which must
   // never happen on the UI thread inside a worklet.
@@ -118,12 +138,21 @@ export function QuickPreviewPressable({
     // defaultOptions turn that off for other previews: it may have no other way
     // out on iOS. previewOptions can still change it. The variant is left to
     // defaultOptions.
+    // previewOptions replace the provider's defaults key by key, so the close
+    // callback that would have run is theirs if they set one.
+    const onCloseEnd = previewOptions?.onCloseEnd ?? defaults?.onCloseEnd
     const present = (origin?: QuickPreviewOptions['origin']) =>
       QuickPreview.present(buildPreview(), {
         dismissOnBackdropPress: true,
+        // The preview is named after the item ("Trail Runner opened").
+        ...(accessibilityLabel ? { accessibilityLabel } : null),
         ...(actions ? { actions } : null),
         ...(origin ? { origin } : null),
         ...previewOptions,
+        onCloseEnd: () => {
+          onCloseEnd?.()
+          refocus()
+        },
       })
     const node = ref.current
     if (!animateFromItem || !node?.measureInWindow) {
@@ -148,6 +177,7 @@ export function QuickPreviewPressable({
   const longPress = Gesture.LongPress()
     .enabled(!disabled)
     .minDuration(delay)
+    .maxDistance(longPressMaxDist())
     .onTouchesDown(() => {
       s.value = withTiming(scale, { duration: 90 })
     })
@@ -178,32 +208,47 @@ export function QuickPreviewPressable({
   // starts only when the long press does (and fails if the finger moves
   // first, so lists still scroll), then reports where the finger is.
   const slid = useSharedValue(false)
+  // Where the slide started. The slop is measured from here: on iOS the pan's
+  // translation still counts the drift during the long press.
+  const startX = useSharedValue(0)
+  const startY = useSharedValue(0)
   const hover = (x: number, y: number) => menuDrag.hover(x, y)
   const release = (x: number, y: number) => menuDrag.release(x, y)
   const cancelSlide = () => menuDrag.cancel()
   const slide = Gesture.Pan()
     .enabled(!disabled)
     .activateAfterLongPress(delay)
-    .onStart(() => {
+    .onStart(e => {
       slid.value = false
+      startX.value = e.absoluteX
+      startY.value = e.absoluteY
     })
     .onUpdate(e => {
-      if (!slid.value && Math.hypot(e.translationX, e.translationY) < SLIDE_SLOP) return
+      const moved = Math.hypot(e.absoluteX - startX.value, e.absoluteY - startY.value)
+      if (!slid.value && moved < SLIDE_SLOP) return
       slid.value = true
       runOnJS(hover)(e.absoluteX, e.absoluteY)
     })
-    .onEnd(e => {
-      if (slid.value) runOnJS(release)(e.absoluteX, e.absoluteY)
+    // `success` is false when the system cancelled the touch (an alert, the
+    // lock button): that chooses nothing, wherever the finger was.
+    .onEnd((e, success) => {
+      if (slid.value && success) runOnJS(release)(e.absoluteX, e.absoluteY)
       else runOnJS(cancelSlide)()
     })
 
   const gesture = Gesture.Simultaneous(Gesture.Exclusive(longPress, tap), slide)
 
-  // iOS on the New Architecture names a custom accessibility action after its
-  // `name` and ignores `label` (RCTViewComponentView), so VoiceOver would say
-  // "longpress". On iOS the name is the label itself. Android keeps
-  // 'longpress', its standard long-click action, and announces the label.
-  const previewActionName = Platform.OS === 'ios' ? accessibilityPreviewLabel : 'longpress'
+  // iOS on the New Architecture lists every accessibility action as a custom
+  // action read out by its name (RCTViewComponentView), so VoiceOver would say
+  // "longpress" and "activate". On iOS the preview action is named after its
+  // label, and activation is onAccessibilityTap, which is what VoiceOver's
+  // double tap calls. Android keeps its standard 'activate' and 'longpress'
+  // (long-click) actions, and announces the label.
+  const ios = Platform.OS === 'ios'
+  const previewActionName = ios ? accessibilityPreviewLabel : 'longpress'
+  const accessibilityActions = ios
+    ? [{ name: previewActionName, label: accessibilityPreviewLabel }]
+    : [{ name: 'activate' }, { name: previewActionName, label: accessibilityPreviewLabel }]
 
   const onAccessibilityAction = (e: AccessibilityActionEvent) => {
     if (disabled) return
@@ -215,6 +260,22 @@ export function QuickPreviewPressable({
     transform: [{ scale: s.value }],
   }))
 
+  // The web has no accessibility actions. There the context menu (right-click,
+  // the menu key, Shift+F10) opens the preview, as a long press does, and a
+  // disabled item says so. Enter and Space need nothing here: gesture-handler
+  // (2.19 and later) turns them into the tap on the web.
+  const webProps =
+    Platform.OS === 'web'
+      ? {
+          'aria-disabled': disabled,
+          onContextMenu: (e: { preventDefault?: () => void }) => {
+            if (disabled) return
+            e?.preventDefault?.()
+            openPreview()
+          },
+        }
+      : null
+
   return (
     <GestureDetector gesture={gesture}>
       <Animated.View
@@ -225,12 +286,11 @@ export function QuickPreviewPressable({
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         accessibilityState={{ disabled }}
-        accessibilityActions={[
-          { name: 'activate' },
-          { name: previewActionName, label: accessibilityPreviewLabel },
-        ]}
+        accessibilityActions={accessibilityActions}
         onAccessibilityAction={onAccessibilityAction}
+        onAccessibilityTap={ios && !disabled ? onPress : undefined}
         testID={testID}
+        {...(webProps as object)}
       >
         {children}
       </Animated.View>

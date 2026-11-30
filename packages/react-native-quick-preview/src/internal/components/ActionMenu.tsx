@@ -2,7 +2,7 @@ import React from 'react'
 // React Native's own Pressable, not gesture-handler's: on Android that one's
 // native button never receives a layout event, so it thinks it is 0x0 and
 // drops every press (seen in Expo Go, SDK 54).
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import type { QuickPreviewAction, QuickPreviewMenuItem } from '../../types'
 import type { Palette } from '../theme'
 import { menuDrag, rowAt, type Rect } from '../menuDrag'
@@ -28,10 +28,6 @@ export function toGroups(items: QuickPreviewMenuItem[]): Group[] {
   return groups
 }
 
-// A rect measured longer ago than this is measured again before a hit test:
-// the menu still moves while it fades in.
-const MEASURE_TTL_MS = 120
-
 /**
  * The context-menu rows rendered with a preview. Pressing a row closes the
  * preview first, then runs the action — so an action that navigates doesn't
@@ -51,6 +47,11 @@ export function ActionMenu({
 }) {
   const groups = toGroups(actions)
   const rows = groups.flatMap(g => g.actions)
+  // On the web the "menu" role promises arrow-key navigation (the WAI-ARIA menu
+  // pattern), which these rows don't have. There the rows are buttons, a
+  // section is a named group and the container has no role. Native keeps the
+  // menu semantics.
+  const web = Platform.OS === 'web'
 
   const run = (action: QuickPreviewAction) => {
     if (action.disabled) return
@@ -63,7 +64,6 @@ export function ActionMenu({
   const [highlighted, setHighlighted] = React.useState(-1)
   const rowRefs = React.useRef<Array<View | null>>([])
   const rects = React.useRef<Array<Rect | undefined>>([])
-  const measuredAt = React.useRef(0)
   const latest = React.useRef({ rows, run })
   latest.current = { rows, run }
 
@@ -73,15 +73,17 @@ export function ActionMenu({
     // on Android it leaves out the status bar of an app that draws under it
     // (edge-to-edge), and every row read 24 dp above where it is.
     const measure = () => {
-      measuredAt.current = Date.now()
       rowRefs.current.forEach((ref, i) =>
         ref?.measure((_x, _y, width, height, pageX, pageY) => {
           rects.current[i] = { x: pageX, y: pageY, width, height }
         })
       )
     }
+    // Every hit test measures again: the menu still moves while it comes in
+    // (a sheet slides up for 300 ms). measure() answers asynchronously, so a
+    // hit uses the rects of the previous finger move, a frame old at most.
     const hit = (x: number, y: number) => {
-      if (Date.now() - measuredAt.current > MEASURE_TTL_MS) measure()
+      measure()
       const i = rowAt(rects.current, x, y)
       return i >= 0 && !latest.current.rows[i]?.disabled ? i : -1
     }
@@ -113,15 +115,21 @@ export function ActionMenu({
         { backgroundColor: palette.menu },
         variant === 'sheet' && { borderTopColor: palette.separator },
       ]}
-      accessibilityRole="menu"
+      accessibilityRole={web ? undefined : 'menu'}
     >
       {groups.map((group, g) => (
-        <View key={`group-${g}`}>
+        <View
+          key={`group-${g}`}
+          role={web && group.title ? 'group' : undefined}
+          aria-label={web ? group.title : undefined}
+        >
           {g > 0 ? <View style={[styles.groupGap, { backgroundColor: palette.groupSeparator }]} /> : null}
           {group.title ? (
             <Text
               style={[styles.groupTitle, { color: palette.secondaryText }]}
-              accessibilityRole="header"
+              // A heading natively (VoiceOver/TalkBack can jump between them).
+              // On the web it would be an <h1>, and the group carries the name.
+              accessibilityRole={web ? undefined : 'header'}
               numberOfLines={1}
             >
               {group.title}
@@ -138,7 +146,7 @@ export function ActionMenu({
                 collapsable={false}
                 disabled={action.disabled}
                 onPress={() => run(action)}
-                accessibilityRole="menuitem"
+                accessibilityRole={web ? 'button' : 'menuitem'}
                 accessibilityLabel={action.title}
                 accessibilityState={{ disabled: !!action.disabled }}
                 style={({ pressed }) => [

@@ -63,7 +63,7 @@ import { QuickPreviewPressable } from 'react-native-quick-preview'
 </QuickPreviewPressable>
 ```
 
-That's it: a long-press peek with a context menu, on iOS and Android, in Expo Go. The peek grows out of the item, shrinks back into it when closed, and closes on a tap outside, a swipe or the Android back button.
+That's it: a long-press peek with a context menu, on iOS and Android, in Expo Go. The peek grows out of the item, shrinks back into it when closed, and closes on a tap outside or the Android back button (a sheet also on a swipe down).
 
 ## Why use it
 
@@ -111,7 +111,7 @@ Wrap each list or grid item in `QuickPreviewPressable`:
  item ──┤
         └─ long-press ─► peek ─┬─ tap peek ──► onPreviewPress (usually the same)
                                ├─ tap action ► that action's onPress
-                               └─ tap outside / swipe / back ─► closes
+                               └─ tap outside / back ─► closes
 ```
 
 You build **one new thing per item: the preview content**, usually a compact version of a card you already have. The "full screen" is the route you already navigate to.
@@ -274,7 +274,7 @@ On the sheet, set the top corners with `borderTopLeftRadius` / `borderTopRightRa
 
 ## Tappable preview content
 
-To make the whole peek open the item, pass `onPreviewPress` to `QuickPreviewPressable` (see [Quick start](#quick-start)). That's all most apps need.
+To make the whole peek open the item, pass `onPreviewPress` to `QuickPreviewPressable` (see [Quick start](#quick-start)). That's all most apps need. The peek is then one button for screen readers, so controls inside it are out of their reach: put those in `actions` instead.
 
 For buttons *inside* your preview content, use React Native's own `Pressable`. It works in the popover and the sheet on iOS, Android and the web. Gesture-handler 2's `Pressable` doesn't on Android: it never learns its own size there and drops every press (seen with gesture-handler 2.28 in Expo Go, SDK 54).
 
@@ -357,12 +357,12 @@ TypeScript types: `QuickPreviewOptions`, `QuickPreviewVariant`, `QuickPreviewSiz
 
 ## Accessibility
 
-A long-press is hard to perform with VoiceOver or TalkBack, so `QuickPreviewPressable` exposes the peek as an accessibility action. Screen-reader users get **"Show preview"** (rename it with `accessibilityPreviewLabel`) next to the normal activate action, which runs `onPress`.
+A long-press is hard to perform with VoiceOver or TalkBack, so `QuickPreviewPressable` exposes the peek as an accessibility action. Screen-reader users get **"Show preview"** (rename it with `accessibilityPreviewLabel`) next to the normal activate action, which runs `onPress`. On the web, Enter or Space runs `onPress` (gesture-handler 2.19 or later) and the context menu (right-click, the menu key or Shift+F10) opens the preview.
 
 Also:
-- `present()` and `QuickPreviewPressable` announce opening ("Product opened", from your `accessibilityLabel`, or "Quick preview opened") and closing ("Quick preview closed") via `AccessibilityInfo.announceForAccessibility`. `QuickPreviewComponent` doesn't announce.
-- While open, focus stays inside the preview: on iOS through `accessibilityViewIsModal`, on Android by hiding the app behind it from TalkBack.
-- The backdrop is an accessible "Close preview" button. The Android back button closes the preview, including `QuickPreviewComponent`, before any navigator gets it.
+- `present()` and `QuickPreviewPressable` announce opening ("Product opened", from the `accessibilityLabel` option or the `QuickPreviewPressable`'s own label, or "Quick preview opened") and closing ("Quick preview closed") via `AccessibilityInfo.announceForAccessibility`. `QuickPreviewComponent` doesn't announce.
+- While open, focus stays inside the preview: on iOS through `accessibilityViewIsModal`, on Android by hiding the app behind it from TalkBack, on the web by making the app `inert`. When it closes, focus goes back to the `QuickPreviewPressable` (on the web, to whatever had it).
+- The backdrop is an accessible "Close preview" button. The Android back button, VoiceOver's escape gesture and, on the web, Escape close the preview, including `QuickPreviewComponent`, even when the backdrop doesn't.
 - Action rows are `menuitem`s (`button`s on the web) with their titles as labels, and disabled rows report it.
 
 ## Example app

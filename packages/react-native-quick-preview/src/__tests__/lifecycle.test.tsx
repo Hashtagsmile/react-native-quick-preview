@@ -2,15 +2,18 @@
 // Reanimated's own jest mock does (synchronously). The other suites use a mock
 // that never calls back, which hid ordering bugs.
 import React from 'react'
-import { Text, View } from 'react-native'
-import { act, render, screen } from '@testing-library/react-native'
+import { StyleSheet, Text, View } from 'react-native'
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
 
 let mockFinish = true
+// Animation callbacks held back (mockFinish false), to deliver late.
+const mockPending: Array<(finished: boolean) => void> = []
 jest.mock('react-native-reanimated', () => {
   // eslint-disable-next-line @typescript-eslint/no-var-requires -- jest.mock factories are hoisted above imports, so require is required here
   const { View, ScrollView, Text: RNText } = require('react-native')
   const timing = (v: unknown, _cfg?: unknown, cb?: (finished: boolean) => void) => {
     if (mockFinish) cb?.(true)
+    else if (cb) mockPending.push(cb)
     return v
   }
   return {
@@ -45,6 +48,7 @@ import { QuickPreviewRoot } from '../internal/QuickPreviewRoot'
 
 beforeEach(() => {
   mockFinish = true
+  mockPending.length = 0
   mockGestures.length = 0
 })
 afterEach(() => act(() => QuickPreview.close()))
@@ -90,6 +94,51 @@ describe('callback order', () => {
   })
 })
 
+describe('close order', () => {
+  // With animations that finish at once, the exit reported its end before the
+  // root reported its start.
+  it.each(['popover', 'sheet'] as const)('reports the close start before the end (%s)', variant => {
+    const log: string[] = []
+    const opts = { variant, ...recorder('P', log) }
+    const { rerender } = render(
+      <QuickPreviewRoot onRequestClose={() => {}} options={opts}>
+        <Text>x</Text>
+      </QuickPreviewRoot>
+    )
+    rerender(
+      <QuickPreviewRoot onRequestClose={() => {}} options={opts} closing onClosed={() => {}}>
+        <Text>x</Text>
+      </QuickPreviewRoot>
+    )
+    expect(log).toEqual(['P openStart', 'P openEnd', 'P closeStart', 'P closeEnd'])
+  })
+
+  // Unmounted during its exit, the root reported the close; the exit's own
+  // callback, arriving later, reported it a second time.
+  it('reports the close once when the exit finishes after the unmount', () => {
+    jest.useFakeTimers()
+    mockFinish = false
+    const log: string[] = []
+    const opts = recorder('P', log)
+    const { rerender, unmount } = render(
+      <QuickPreviewRoot onRequestClose={() => {}} options={opts}>
+        <Text>x</Text>
+      </QuickPreviewRoot>
+    )
+    rerender(
+      <QuickPreviewRoot onRequestClose={() => {}} options={opts} closing onClosed={() => {}}>
+        <Text>x</Text>
+      </QuickPreviewRoot>
+    )
+    unmount()
+    act(() => jest.advanceTimersByTime(0))
+    act(() => mockPending.splice(0).forEach(cb => cb(true)))
+    expect(log.filter(l => l === 'P closeEnd')).toHaveLength(1)
+    expect(log).not.toContain('P openEnd')
+    jest.useRealTimers()
+  })
+})
+
 describe('sheet', () => {
   // Grabbing the sheet during its slide-in cancelled the entrance, and
   // onOpenEnd never came.
@@ -113,33 +162,39 @@ describe('sheet', () => {
 })
 
 describe('backdrop', () => {
-  function backdropTap() {
-    const flat: G[] = []
-    const walk = (g: G) => (g.gestures ? g.gestures.forEach(walk) : flat.push(g))
-    mockGestures.forEach(walk)
-    // The backdrop's tap is the one without a duration limit.
-    return flat.find(g => g.handlers.onEnd && !('maxDurationMs' in g.config) && !('activateAfterLongPress' in g.config) && !('enabled' in g.config && g.config.enabled === false))
-  }
-
-  // On Android, gesture-handler looked past the backdrop to the app's gestures.
-  it('is a gesture-handler target that closes only when it may', () => {
+  // A gesture-handler tap swallowed the next touch after it closed (iOS,
+  // gesture-handler 3), gave up after 500 ms, and was out of reach of web
+  // screen readers. It is React Native's Pressable, which takes every touch.
+  it('closes on a press only when it may, and always takes the touch', () => {
     const onClose = jest.fn()
     const { unmount } = render(
       <QuickPreviewRoot onRequestClose={onClose} options={{ dismissOnBackdropPress: false }}>
         <Text>x</Text>
       </QuickPreviewRoot>
     )
-    act(() => backdropTap()!.handlers.onEnd?.({}, true))
-    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.queryByLabelText('Close preview')).toBeNull()
+    // Still a touch target over the app: a responder with nothing to run.
+    const target = screen.UNSAFE_root.findAll(n => typeof n.props.onStartShouldSetResponder === 'function' && n.props.accessible === false)
+    expect(target.length).toBeGreaterThan(0)
     unmount()
-    mockGestures.length = 0
     render(
       <QuickPreviewRoot onRequestClose={onClose}>
         <Text>x</Text>
       </QuickPreviewRoot>
     )
-    act(() => backdropTap()!.handlers.onEnd?.({}, true))
+    fireEvent.press(screen.getByLabelText('Close preview'))
     expect(onClose).toHaveBeenCalledTimes(1)
-    expect(screen.getByLabelText('Close preview')).toBeTruthy()
+  })
+
+  // On Android, gesture-handler stops looking for a gesture at a view without
+  // one only if it has a background. A bare tap target let a tap on the dim
+  // also run the app's gesture-handler gestures underneath.
+  it('gives the tap target the backdrop colour', () => {
+    render(
+      <QuickPreviewRoot onRequestClose={() => {}} options={{ backdropColor: 'rgba(1,2,3,0.4)' }}>
+        <Text>x</Text>
+      </QuickPreviewRoot>
+    )
+    expect(StyleSheet.flatten(screen.getByLabelText('Close preview').props.style).backgroundColor).toBe('rgba(1,2,3,0.4)')
   })
 })

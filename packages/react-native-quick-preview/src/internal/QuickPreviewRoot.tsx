@@ -7,6 +7,7 @@ import { Backdrop } from './components/Backdrop'
 import { SheetContainer } from './components/SheetContainer'
 import { PopoverContainer } from './components/PopoverContainer'
 import { usePalette } from './theme'
+import { menuDrag, NO_MENU } from './menuDrag'
 
 // The exit animation normally reports completion itself; this only guarantees
 // the preview unmounts if that callback never arrives (unusual hosts, tests).
@@ -127,8 +128,14 @@ export function QuickPreviewRoot({
         run: () => {
           pendingCloseReports.delete(report)
           unmountReportRef.current = null
-          if (!closeStartedRef.current) cbs.current.onCloseStart?.()
-          if (!closedRef.current) cbs.current.onCloseEnd?.()
+          // Reported once: an animation callback that still arrives from the
+          // unmounted containers finds the root closed.
+          const started = closeStartedRef.current
+          const closed = closedRef.current
+          closeStartedRef.current = true
+          closedRef.current = true
+          if (!started) cbs.current.onCloseStart?.()
+          if (!closed) cbs.current.onCloseEnd?.()
         },
       }
       pendingCloseReports.add(report)
@@ -137,13 +144,21 @@ export function QuickPreviewRoot({
     // run once (mount-only effect)
   }, [])
 
-  React.useEffect(() => {
+  // A layout effect, so onCloseStart comes before the containers' exit
+  // animations start (their effects run after this one): an exit that reports
+  // completion at once still reports it after the start.
+  React.useLayoutEffect(() => {
     if (!closing || closeStartedRef.current) return
     closeStartedRef.current = true
     cbs.current.onCloseStart?.()
     const t = setTimeout(finishClose, EXIT_FALLBACK_MS)
     return () => clearTimeout(t)
   }, [closing, finishClose])
+
+  // A preview without a menu still takes the press-and-slide slot while it is
+  // open, so a slide from its peek can't reach a menu under it.
+  const hasMenu = !!options?.actions && options.actions.length > 0
+  React.useEffect(() => (hasMenu ? undefined : menuDrag.set(NO_MENU)), [hasMenu])
 
   const containerStyle = useAnimatedStyle(() => ({ opacity: opacity.value }))
 
@@ -153,6 +168,9 @@ export function QuickPreviewRoot({
       // While closing, let touches reach the app straight away.
       pointerEvents={closing ? 'none' : 'box-none'}
       accessibilityViewIsModal={!closing}
+      // VoiceOver's escape gesture (two-finger Z) closes it, as Android's back
+      // button does, even when the backdrop doesn't: a modal needs a way out.
+      onAccessibilityEscape={closing ? undefined : onRequestClose}
     >
       <Animated.View style={[StyleSheet.absoluteFill, containerStyle]} pointerEvents="box-none">
         <Backdrop

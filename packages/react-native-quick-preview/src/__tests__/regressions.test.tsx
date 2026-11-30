@@ -112,17 +112,33 @@ describe('taps on Android', () => {
 })
 
 describe('action menu roles', () => {
-  // A row is a menuitem inside a menu everywhere, the browser included (web
-  // only needed the button role for gesture-handler's Pressable).
-  it.each(['ios', 'android', 'web'] as const)('rows are menuitems in a menu on %s', os => {
+  const SECTIONED = [{ title: 'Share', onPress: () => {} }, { title: 'Manage', actions: [{ title: 'Delete', onPress: () => {} }] }]
+
+  it.each(['ios', 'android'] as const)('rows are menuitems in a menu on %s, titles are headings', os => {
     jest.replaceProperty(Platform, 'OS', os)
     render(
-      <QuickPreviewRoot onRequestClose={() => {}} options={{ actions: [{ title: 'Share', onPress: () => {} }] }}>
+      <QuickPreviewRoot onRequestClose={() => {}} options={{ actions: SECTIONED }}>
         <Text>card</Text>
       </QuickPreviewRoot>
     )
     expect(screen.getByLabelText('Share').props.accessibilityRole).toBe('menuitem')
     expect(screen.UNSAFE_queryAllByProps({ accessibilityRole: 'menu' }).length).toBeGreaterThan(0)
+    expect(screen.getByText('Manage').props.accessibilityRole).toBe('header')
+  })
+
+  // A web "menu" promises arrow-key navigation the rows don't have, and a
+  // heading inside it became an <h1>, which a menu may not contain.
+  it('makes rows buttons on the web, with named groups and no menu role', () => {
+    jest.replaceProperty(Platform, 'OS', 'web')
+    render(
+      <QuickPreviewRoot onRequestClose={() => {}} options={{ actions: SECTIONED }}>
+        <Text>card</Text>
+      </QuickPreviewRoot>
+    )
+    expect(screen.getByLabelText('Share').props.accessibilityRole).toBe('button')
+    expect(screen.UNSAFE_queryAllByProps({ accessibilityRole: 'menu' })).toHaveLength(0)
+    expect(screen.getByText('Manage').props.accessibilityRole).toBeUndefined()
+    expect(screen.UNSAFE_getByProps({ role: 'group', 'aria-label': 'Manage' })).toBeTruthy()
   })
 })
 
@@ -177,7 +193,9 @@ describe('QuickPreviewPressable', () => {
     render(<PreviewProvider defaultOptions={{ variant: 'sheet' }}>{item()}</PreviewProvider>)
     act(() => fireEvent(screen.getByLabelText('Item'), 'accessibilityAction', a11y('Show preview')))
     act(() => jest.advanceTimersByTime(150))
-    expect(styleOf('Quick preview').bottom).toBe(0) // the sheet is pinned to the bottom
+    // The preview is named after the item; the second "Item" is the sheet.
+    const sheet = screen.getAllByLabelText('Item').pop()!
+    expect(StyleSheet.flatten(sheet.props.style).bottom).toBe(0) // the sheet is pinned to the bottom
     jest.useRealTimers()
   })
 })
@@ -197,6 +215,7 @@ describe('QuickPreviewComponent (headless)', () => {
 
   // Android back went to the screen under the open preview instead.
   it('asks to close on Android back', () => {
+    jest.replaceProperty(Platform, 'OS', 'android')
     const onClose = jest.fn()
     render(
       <PreviewProvider>
@@ -214,6 +233,7 @@ describe('Android back with present()', () => {
   // A navigator that subscribed after the provider mounted won, and back
   // popped the screen under the open preview.
   it('closes the preview even when another listener subscribed after the provider', () => {
+    jest.replaceProperty(Platform, 'OS', 'android')
     const navigatorBack = jest.fn(() => true)
     render(
       <PreviewProvider>
