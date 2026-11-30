@@ -131,12 +131,21 @@ export function PopoverContainer({
   // Like the native menu: anchor the actions on the side the item came from.
   const menuOnRight = !!origin && origin.x + origin.width / 2 > windowWidth / 2
 
+  // The wrappers below are as wide as the column: wider than the menu, and
+  // than the card when containerStyle narrows it. They let touches through,
+  // so a tap beside the card or the menu reaches the backdrop and closes.
   return (
     <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="box-none">
       <View style={[styles.column, maxWidth != null && { maxWidth }]} pointerEvents="box-none">
         {/* Untransformed frame: measured for the morph, so the card's own
             transform never skews the measurement. */}
-        <View ref={frameRef} collapsable={false} onLayout={onFrameLayout} style={styles.frame}>
+        <View
+          ref={frameRef}
+          collapsable={false}
+          onLayout={onFrameLayout}
+          style={styles.frame}
+          pointerEvents="box-none"
+        >
           <Animated.View
             style={[
               styles.card,
@@ -152,7 +161,10 @@ export function PopoverContainer({
           </Animated.View>
         </View>
         {actions && actions.length > 0 ? (
-          <Animated.View style={[menuOnRight ? styles.menuRight : styles.menuLeft, menu]}>
+          <Animated.View
+            style={[menuOnRight ? styles.menuRight : styles.menuLeft, menu]}
+            pointerEvents="box-none"
+          >
             <ActionMenu
               actions={actions}
               palette={palette}

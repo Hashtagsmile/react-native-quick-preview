@@ -4,6 +4,12 @@ All notable changes to `react-native-quick-preview` are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.1.3] - 2026-11-30
+
+### Fixed
+
+- Tapping beside the popover's action menu now closes the preview. The views that position the menu and the card span the full width of the popover, wider than the menu, and they took the touch, so a tap in that strip did nothing. They now pass touches through to the backdrop. The same applied beside the card when `containerStyle` makes it narrower than the popover. Found on the iOS simulator, and verified there before and after the fix.
+
 ## [2.1.2] - 2026-11-30
 
 Documentation only — no library code changes.
@@ -136,6 +142,7 @@ Initial public release.
 
 - `<QuickPreview>` controlled modal component with fade/scale animations, swipe-to-close, backdrop press handling, light/dark theme, and long-press-to-open examples.
 
+[2.1.3]: https://github.com/Hashtagsmile/react-native-quick-preview/compare/v2.1.2...v2.1.3
 [2.1.2]: https://github.com/Hashtagsmile/react-native-quick-preview/compare/v2.1.1...v2.1.2
 [2.1.1]: https://github.com/Hashtagsmile/react-native-quick-preview/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/Hashtagsmile/react-native-quick-preview/compare/v2.0.2...v2.1.0

@@ -80,6 +80,34 @@ describe('actions', () => {
   })
 })
 
+describe('tapping beside the popover', () => {
+  // Host views above `el`, nearest first. Animated.View is mocked to View, so
+  // the reanimated wrappers are included.
+  function hostAncestors(el: ReturnType<typeof screen.getByText>) {
+    const out: (typeof el)[] = []
+    for (let p = el.parent; p; p = p.parent) if (typeof p.type === 'string') out.push(p)
+    return out
+  }
+
+  // A tap next to the card or the menu has to reach the backdrop and close the
+  // preview. The layout wrappers around them are as wide as the column, so any
+  // wrapper that takes touches leaves a dead zone (found on iOS beside the menu).
+  // RNTL can't hit-test, so check that every view above them lets touches through.
+  it('reaches the backdrop beside the card and beside the menu', () => {
+    render(
+      <QuickPreviewRoot onRequestClose={() => {}} options={{ actions: [{ title: 'Share', onPress: () => {} }] }}>
+        <Text>card</Text>
+      </QuickPreviewRoot>
+    )
+    const card = screen.getByLabelText('Quick preview')
+    const menu = screen.UNSAFE_getByProps({ accessibilityRole: 'menu' })
+    for (const el of [card, menu]) {
+      const catching = hostAncestors(el).filter(v => v.props.pointerEvents !== 'box-none')
+      expect(catching.map(v => v.props.style)).toEqual([])
+    }
+  })
+})
+
 describe('theming', () => {
   it('defaults to a white container', () => {
     render(
