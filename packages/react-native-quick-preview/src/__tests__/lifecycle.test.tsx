@@ -187,14 +187,21 @@ describe('backdrop', () => {
   })
 
   // On Android, gesture-handler stops looking for a gesture at a view without
-  // one only if it has a background. A bare tap target let a tap on the dim
-  // also run the app's gesture-handler gestures underneath.
-  it('gives the tap target the backdrop colour', () => {
+  // one only if it has a background. A transparent tap target (a custom
+  // backdrop, a transparent backdropColor) let a tap on the dim also run the
+  // app's gesture-handler gestures underneath; seen on the emulator.
+  it.each([
+    ['a colour', { backdropColor: 'rgba(1,2,3,0.4)' }],
+    ['a transparent colour', { backdropColor: 'transparent' }],
+    ['a custom backdrop', { renderBackdrop: () => <View testID="custom" /> }],
+  ])('gives the tap target a background with %s', (_name, options) => {
     render(
-      <QuickPreviewRoot onRequestClose={() => {}} options={{ backdropColor: 'rgba(1,2,3,0.4)' }}>
+      <QuickPreviewRoot onRequestClose={() => {}} options={options}>
         <Text>x</Text>
       </QuickPreviewRoot>
     )
-    expect(StyleSheet.flatten(screen.getByLabelText('Close preview').props.style).backgroundColor).toBe('rgba(1,2,3,0.4)')
+    const bg = StyleSheet.flatten(screen.getByLabelText('Close preview').props.style).backgroundColor
+    expect(bg).toMatch(/^rgba\(0,0,0,0\.0\d+\)$/)
+    expect(Number(String(bg).match(/0\.0\d+/)![0]) * 255).toBeGreaterThanOrEqual(1)
   })
 })
