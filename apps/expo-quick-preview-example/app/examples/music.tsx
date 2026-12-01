@@ -3,7 +3,6 @@
 // works the same on any layout.
 import React from 'react'
 import { View, Text, StyleSheet, ScrollView, Image } from 'react-native'
-import { Pressable } from 'react-native-gesture-handler'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'

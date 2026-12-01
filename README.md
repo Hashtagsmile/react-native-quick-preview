@@ -57,10 +57,11 @@ npm install
 npm run build        # build the library (tsup: CJS + ESM + types)
 npm run type-check   # TypeScript, no emit
 npm run lint         # ESLint over the library source
+npm test             # unit tests (Jest)
 npm run example      # start the Expo example app
 ```
 
-The example app consumes the library through a `file:` reference, so rebuild with `npm run build` to see library changes in the example.
+On iOS and Android the example runs the library's TypeScript source (the package's `react-native` entry), so changes in `packages/react-native-quick-preview/src` hot-reload without a rebuild. The web build and TypeScript in the example (your editor's types) read the built `dist`: run `npm run build` once after cloning, and keep `npm run dev` running (it rebuilds on save) while you work on web behaviour or the public types.
 
 The example app in `apps/expo-quick-preview-example` is a gallery of seven real-world screens: social feed, shop, music, chat link previews, places map, team directory and files. Long-press to peek, tap the peek to open it. Run it with Expo Go or a simulator (`npm run example:ios` / `npm run example:android`).
 
@@ -78,7 +79,7 @@ To cut a release:
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Short version: fork, branch from `main`, make sure `npm run type-check`, `npm run lint` and `npm run build` pass, and open a PR.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Short version: fork, branch from `main`, make sure `npm run type-check`, `npm run lint`, `npm test` and `npm run build` pass, and open a PR.
 
 ## License
 

@@ -1,18 +1,17 @@
 // Places — a map with pins. Long-press a pin to peek the place (rating, price,
-// Directions), tap to open it. Airbnb / Google-Maps style.
+// Directions), tap the pin or the peek to open it. Airbnb / Google-Maps style.
 //
 // This is a styled map canvas with custom pins — deliberately NOT react-native-maps:
 // a native map needs an Android API key (breaks the "no native build" story) and
 // would fight gesture-handler for the long-press. Custom pins keep it cross-platform.
 import React from 'react'
 import { View, Text, StyleSheet } from 'react-native'
-import { Pressable } from 'react-native-gesture-handler'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'
 import * as Haptics from 'expo-haptics'
-import { QuickPreview, QuickPreviewPressable } from 'react-native-quick-preview'
-import { destinations, type Item } from '../../data/examples'
+import { QuickPreviewPressable } from 'react-native-quick-preview'
+import { destinations } from '../../data/examples'
 import { PlacePreview } from '../../components/PlacePreview'
 import { ExampleHeader } from '../../components/ExampleHeader'
 import { colors, radius, spacing } from '../../theme'
@@ -49,40 +48,29 @@ export default function Places() {
         </View>
 
         {/* Pins */}
-        {destinations.slice(0, POSITIONS.length).map((place, i) => (
-          <QuickPreviewPressable
-            key={place.id}
-            onPress={() => router.push({ pathname: '/detail', params: { id: place.id } })}
-            renderPreview={() => <PeekWrapper id={place.id} item={place} />}
-            previewOptions={{ variant: 'popover', accessibilityLabel: `Preview ${place.title}` }}
-            onLongPressStart={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)}
-            style={[styles.pin, POSITIONS[i]]}
-            testID={`pin-${place.id}`}
-          >
-            <View style={styles.pinPill}>
-              <Ionicons name="star" size={11} color="#f5a623" />
-              <Text style={styles.pinText}>{shortPrice(place.price)}</Text>
-            </View>
-            <View style={styles.pinPointer} />
-          </QuickPreviewPressable>
-        ))}
+        {destinations.slice(0, POSITIONS.length).map((place, i) => {
+          const open = () => router.push({ pathname: '/detail', params: { id: place.id } })
+          return (
+            <QuickPreviewPressable
+              key={place.id}
+              onPress={open}
+              renderPreview={() => <PlacePreview item={place} />}
+              onPreviewPress={open}
+              previewOptions={{ variant: 'popover', accessibilityLabel: `Preview ${place.title}` }}
+              onLongPressStart={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)}
+              style={[styles.pin, POSITIONS[i]]}
+              testID={`pin-${place.id}`}
+            >
+              <View style={styles.pinPill}>
+                <Ionicons name="star" size={11} color="#f5a623" />
+                <Text style={styles.pinText}>{shortPrice(place.price)}</Text>
+              </View>
+              <View style={styles.pinPointer} />
+            </QuickPreviewPressable>
+          )
+        })}
       </View>
     </SafeAreaView>
-  )
-}
-
-function PeekWrapper({ id, item }: { id: string; item: Item }) {
-  const router = useRouter()
-  return (
-    <Pressable
-      style={{ alignSelf: 'stretch' }}
-      onPress={() => {
-        QuickPreview.close()
-        router.push({ pathname: '/detail', params: { id } })
-      }}
-    >
-      <PlacePreview item={item} />
-    </Pressable>
   )
 }
 

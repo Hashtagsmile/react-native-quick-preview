@@ -14,7 +14,7 @@ context developers recognize:
 | **Shopping** | Product grid → **sheet** quick-view (price, rating) → tap to buy |
 | **Music** | Track list → peek with artwork + Play |
 | **Messages** | Long-press a shared link → peek its destination (cross-platform link preview) |
-| **Places** | Map cards → sheet place peek (rating, Directions) |
+| **Places** | Map pins → popover place peek (rating, Directions) |
 | **Team** | Directory → profile peek with Message / Call |
 | **Files** | Quick Look → images peek as a popover, documents as a scrollable sheet |
 
@@ -22,7 +22,7 @@ The **API** tab is the code reference (hook / static / headless / scrollview).
 
 ## Prerequisites
 
-- Node 20 (`nvm use 20`)
+- Node 22.13+ (required by React Native 0.88 / Expo SDK 58; e.g. `nvm install 22 && nvm use 22`)
 - iOS Simulator (Xcode) and/or an Android emulator
 - [`gifski`](https://gif.ski) for high-quality GIFs: `brew install gifski`
 - `ffmpeg` for cropping/scaling: `brew install ffmpeg`
@@ -68,7 +68,7 @@ Caption it: *"Link preview — on iOS AND Android"* (Expo Router's `Link.Preview
 
 ### Music / Places / Team
 Quick supporting clips: **Music** (long-press a track → Play peek), **Places** (long-press a
-card → sheet with Directions), **Team** (long-press a person → Message/Call peek).
+pin → popover with Directions), **Team** (long-press a person → peek with a Message/Call menu).
 
 ### Scrollable preview
 **API → Scrollable content**: tap **Run this example**, scroll, then drag from the top to dismiss.

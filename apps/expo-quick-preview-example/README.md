@@ -31,7 +31,7 @@ apps/expo-quick-preview-example/
 │   │   ├── shop.tsx         # e-commerce grid       → bottom-sheet quick-view
 │   │   ├── music.tsx        # track list            → peek with Play
 │   │   ├── chat.tsx         # messages thread       → peek a shared link's destination
-│   │   ├── places.tsx       # map with pins         → sheet place peek
+│   │   ├── places.tsx       # map with pins         → popover place peek
 │   │   ├── people.tsx       # team directory        → profile peek with quick actions
 │   │   └── files.tsx        # Quick Look browser    → image popover / doc scroll-sheet
 │   └── detail.tsx           # full page (shared navigation target)

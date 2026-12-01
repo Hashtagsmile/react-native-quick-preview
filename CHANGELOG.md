@@ -4,9 +4,9 @@ All notable changes to `react-native-quick-preview` are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [2.2.0] - 2026-11-30
+## [2.2.0] - 2026-12-01
 
-Two menu features, and fixes from running every option on the iOS simulator, an Android emulator (API 30) and in a browser, all in Expo Go on SDK 54, each reproduced before and checked after. A minor version because some of them change what an app can observe; see the notes on each. Nothing has been run on a physical device.
+Menu sections, press-and-slide, the web context menu, and keyboard and screen-reader ways out of a preview. Plus fixes from running every option on the iOS simulator (Expo Go SDK 54, and SDK 58 with gesture-handler 3.3), an Android emulator (API 30: gesture-handler 2.28 in Expo Go SDK 54, 3.3 in Expo Go SDK 58) and in a browser (react-native-web 0.21, Expo SDK 54 and 58), each reproduced before and checked after. A minor version because some of them change what an app can observe; see the notes on each. Nothing has been run on a physical device, and the VoiceOver and TalkBack changes have not been checked by listening to a screen reader.
 
 ### Added
 
@@ -42,8 +42,10 @@ Two menu features, and fixes from running every option on the iOS simulator, an 
 - The open announcement uses `accessibilityLabel` when you pass one ("Product opened" instead of "Quick preview opened"). A `QuickPreviewPressable`'s own `accessibilityLabel` names its preview.
 - Menu rows are React Native `Pressable`s: `menuitem`s in a `menu` with section titles as headings on iOS and Android, and on the web `button`s in named groups (a web `menu` promises arrow-key navigation).
 - On Android, a long press gives up when the finger drifts 8 dp, Android's own long-press slop, instead of 10.
+- `actions` (in `QuickPreviewOptions` and on `QuickPreviewPressable`) is typed `QuickPreviewMenuItem[]` instead of `QuickPreviewAction[]`. Passing an array of actions compiles as before. Code that reads the entries through these types (for example a wrapper typed with `QuickPreviewOptions['actions']` that maps or filters them) needs to narrow each entry first: `'actions' in item` means it's a section, which has no `onPress` and an optional `title`. Or type your own array as `QuickPreviewAction[]`.
 - In a sheet with a fixed height (`containerStyle` `height`), the content fills the space and the menu sits at the bottom. Content positioned `absolute` at the top level of a sheet is placed within the content area, between the grabber and the menu.
-- Docs: shadows on `containerStyle` need `boxShadow` (the container clips, which hides the older `shadow*` props on iOS); the sheet's top corners and vertical padding take the longhand props; `accessibilityRole` is read by web screen readers only. The README said to put gesture-handler touchables inside a preview; it now says React Native's `Pressable`, the one that works on Android. With `onPreviewPress` the peek is one button for screen readers; the README says so. The popover closes on a tap outside or back, not on a swipe (only the sheet swipes).
+- Docs: a shadow on `containerStyle` needs `boxShadow` on React Native 0.76+ (the container clips, which hides the older `shadow*` props on iOS; the README shows what to do on older versions); the sheet's top corners and vertical padding take the longhand props; `accessibilityRole` is read by web screen readers only. The README said to put gesture-handler touchables inside a preview; it now says React Native's `Pressable`, the one that works on Android. With `onPreviewPress` the peek is one button for screen readers; the README says so. The popover closes on a tap outside or back, not on a swipe (only the sheet swipes). The README also documents `QuickPreviewComponent`'s props, a second `PreviewProvider` inside a native modal, what a second `present()` replaces, the popover's height cap (86% of the screen), and that press-and-slide is `QuickPreviewPressable`'s alone.
+- The example app's screens open the item with `onPreviewPress` (React Native's `Pressable` where a peek needs its own), instead of a gesture-handler `Pressable` inside the peek, and the Team screen's Message and Call are menu actions instead of buttons that couldn't be pressed.
 
 ## [2.1.3] - 2026-11-30
 
@@ -190,6 +192,6 @@ Initial public release.
 [2.1.0]: https://github.com/Hashtagsmile/react-native-quick-preview/compare/v2.0.2...v2.1.0
 [2.0.2]: https://github.com/Hashtagsmile/react-native-quick-preview/compare/v2.0.1...v2.0.2
 [2.0.1]: https://github.com/Hashtagsmile/react-native-quick-preview/compare/v2.0.0...v2.0.1
-[2.0.0]: https://github.com/Hashtagsmile/react-native-quick-preview/compare/v1.0.5...v2.0.0
+[2.0.0]: https://github.com/Hashtagsmile/react-native-quick-preview/releases/tag/v2.0.0
 [1.0.5]: https://www.npmjs.com/package/react-native-quick-preview/v/1.0.5
 [1.0.4]: https://www.npmjs.com/package/react-native-quick-preview/v/1.0.4
