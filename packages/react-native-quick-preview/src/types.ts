@@ -37,6 +37,30 @@ export type QuickPreviewAction = {
 }
 
 /**
+ * A section of the context menu: its rows, set apart from the rest by a wider
+ * gap, with an optional heading. Plain actions next to each other form a
+ * section of their own.
+ *
+ * @example
+ * ```tsx
+ * actions: [
+ *   { title: 'Add to cart', onPress: add },
+ *   { title: 'Share', onPress: share },
+ *   { title: 'Manage', actions: [{ title: 'Not interested', destructive: true, onPress: hide }] },
+ * ]
+ * ```
+ */
+export type QuickPreviewActionGroup = {
+  /** Optional heading shown above the section's rows. */
+  title?: string
+  /** The rows in this section. */
+  actions: QuickPreviewAction[]
+}
+
+/** An entry in `actions`: a row, or a section of rows. */
+export type QuickPreviewMenuItem = QuickPreviewAction | QuickPreviewActionGroup
+
+/**
  * The on-screen rect (window coordinates, as returned by `measureInWindow`) of
  * the element the preview was opened from. When set, the popover grows out of
  * this rect instead of fading in at the center. `QuickPreviewPressable` sets it
@@ -87,25 +111,30 @@ export type QuickPreviewOptions = {
   variant?: QuickPreviewVariant
   /**
    * Constrain the container size. A number caps the height; an object caps
-   * `maxHeight`/`maxWidth`; `'auto'` sizes to the content.
+   * `maxHeight`/`maxWidth`; `'auto'` sizes to the content. The sheet is never
+   * taller than the screen below the status bar, and its menu stays visible
+   * when the content is cut.
    * @defaultValue `'auto'`
    */
   size?: QuickPreviewSize
   /**
-   * Close the preview when the backdrop (the area outside it) is tapped.
+   * Close the preview when the backdrop (the area outside it) is tapped. With
+   * `false` the tap does nothing, and it never reaches the app behind.
    * @defaultValue `true`
    */
   dismissOnBackdropPress?: boolean
   /**
-   * Close the preview when it is swiped down. Applies to the `'sheet'` variant only.
+   * Close the preview when it is swiped down. Applies to the `'sheet'` variant
+   * only. With `false` the sheet doesn't move at all.
    * @defaultValue `true`
    */
   dismissOnPanDown?: boolean
   /**
    * Context-menu actions rendered with the preview — below the popover card,
    * or at the bottom of the sheet. Works identically on iOS and Android.
+   * Group rows into sections with `{ title?, actions: [...] }`.
    */
-  actions?: QuickPreviewAction[]
+  actions?: QuickPreviewMenuItem[]
   /**
    * Grow the popover out of this rect (window coordinates). Set automatically
    * by `QuickPreviewPressable`; pass it yourself when presenting imperatively
@@ -119,7 +148,10 @@ export type QuickPreviewOptions = {
   colorScheme?: QuickPreviewColorScheme
   /**
    * Extra style for the preview container (the popover card or the sheet) —
-   * e.g. `backgroundColor`, `borderRadius`, shadows.
+   * e.g. `backgroundColor`, `borderRadius`, `boxShadow`. The container clips
+   * its content, which hides the older `shadow*` props on iOS: use `boxShadow`.
+   * On the sheet, set `borderTopLeftRadius`/`borderTopRightRadius` and
+   * `paddingTop`/`paddingBottom` rather than the shorthands.
    */
   containerStyle?: StyleProp<ViewStyle>
   /**
@@ -134,13 +166,19 @@ export type QuickPreviewOptions = {
    * dismissal still works on top of it.
    */
   renderBackdrop?: () => React.ReactNode
-  /** Accessibility label announced for the preview container. */
+  /**
+   * Accessibility label of the preview container. `present()` also uses it in
+   * the announcement when the preview opens ("Product opened").
+   */
   accessibilityLabel?: string
-  /** Accessibility role for the preview container. */
+  /**
+   * Role of the preview container. Web screen readers use it; on iOS and
+   * Android the container isn't a focusable element, so it isn't read out.
+   */
   accessibilityRole?: AccessibilityRole
   /** Called on the JS thread when the open animation starts. */
   onOpenStart?: () => void
-  /** Called when the open animation finishes. */
+  /** Called when the open animation finishes: the card or sheet has fully arrived. */
   onOpenEnd?: () => void
   /** Called when the close animation starts. */
   onCloseStart?: () => void

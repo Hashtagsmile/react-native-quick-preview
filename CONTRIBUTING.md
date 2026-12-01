@@ -29,7 +29,7 @@ npm run build      # build the library
 npm run example    # run the Expo example app
 ```
 
-Requires Node 18+ and npm 10.
+Requires Node 22.13+ (React Native 0.88 tooling) and npm 10.
 
 ### Workflow
 
@@ -39,6 +39,7 @@ Requires Node 18+ and npm 10.
    ```bash
    npm run type-check
    npm run lint
+   npm test
    npm run build
    ```
 4. Test the behavior in the example app on iOS and/or Android.
@@ -69,7 +70,7 @@ Types: `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `chore`.
 - [ ] Popover and sheet variants open, close, and swipe-dismiss correctly
 - [ ] Screen-reader announcements and labels work
 - [ ] No warnings or errors in the Metro console
-- [ ] `type-check`, `lint`, and `build` all pass
+- [ ] `type-check`, `lint`, `test`, and `build` all pass
 
 ## Project structure
 
@@ -93,8 +94,8 @@ apps/expo-quick-preview-example/   # Expo Router example app
 
 1. Bump `version` in `packages/react-native-quick-preview/package.json`.
 2. Move the "Unreleased" CHANGELOG entries under the new version heading.
-3. Commit, push, and wait for CI to pass.
-4. Run the **Release** workflow from the GitHub Actions tab — it publishes to npm with provenance and creates the tag and GitHub Release.
+3. Open a PR and wait for CI to pass. CI doesn't hold back a release: the Release workflow starts as soon as the version change reaches `main`, at the same time as CI.
+4. Merge to `main`. The Release workflow runs on that push. It re-runs type check, lint, tests and build, publishes to npm with provenance, then creates the `v<version>` tag and GitHub Release. If that version is already on npm, it does nothing. Run it by hand from the Actions tab only for a dry run or to retry a failed run.
 
 ## Community
 

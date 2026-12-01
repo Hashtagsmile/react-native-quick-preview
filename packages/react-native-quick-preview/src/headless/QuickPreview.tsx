@@ -1,7 +1,9 @@
 import React from 'react'
+import { BackHandler, Platform } from 'react-native'
 import { QuickPreviewOptions } from '../types'
 import { QuickPreviewRoot } from '../internal/QuickPreviewRoot'
 import { OverlayPortal } from '../internal/Overlay'
+import { QuickPreviewDefaultsContext } from '../context'
 
 /**
  * Props for the controlled, headless `QuickPreviewComponent`. Extends
@@ -46,9 +48,34 @@ export function QuickPreview({
   children,
   ...opts
 }: HeadlessQuickPreviewProps) {
+  const defaults = React.useContext(QuickPreviewDefaultsContext)
+  const onCloseRef = React.useRef(onClose)
+  onCloseRef.current = onClose
+
+  // Android back asks to close it, as it does for present(). Subscribed while
+  // visible, so it's the newest listener and runs before any navigator's.
+  React.useEffect(() => {
+    if (!visible || Platform.OS !== 'android') return
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      onCloseRef.current()
+      return true
+    })
+    return () => sub.remove()
+  }, [visible])
+
+  // So does Escape on the web.
+  React.useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof document === 'undefined') return
+    const onKey = (e: { key: string }) => {
+      if (e.key === 'Escape') onCloseRef.current()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [visible])
+
   if (!visible) return null
   const node = (
-    <QuickPreviewRoot options={opts} onRequestClose={onClose}>
+    <QuickPreviewRoot options={defaults ? { ...defaults, ...opts } : opts} onRequestClose={onClose}>
       {children}
     </QuickPreviewRoot>
   )

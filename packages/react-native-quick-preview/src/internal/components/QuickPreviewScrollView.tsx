@@ -1,10 +1,14 @@
 import React from 'react'
-import { ScrollView, ScrollViewProps } from 'react-native'
+import type { ScrollViewProps } from 'react-native'
+import { ScrollView } from 'react-native-gesture-handler'
 
 /**
- * A gesture-aware `ScrollView` for use inside preview content. Use it instead of
- * a plain `ScrollView` so that scrolling the content and the swipe-to-dismiss
- * gesture don't fight each other. Accepts all `ScrollViewProps`.
+ * A `ScrollView` for scrollable preview content. Use it instead of React
+ * Native's: a drag that starts on it scrolls it, and the sheet is swiped down
+ * by its other parts. With React Native's own `ScrollView` the sheet's swipe
+ * takes every drag on Android and the content never scrolls. It is
+ * gesture-handler's `ScrollView`, which takes part in the same gesture
+ * arbitration as the sheet. Accepts all `ScrollViewProps`.
  *
  * @example
  * ```tsx

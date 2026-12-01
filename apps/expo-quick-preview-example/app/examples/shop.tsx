@@ -2,13 +2,12 @@
 // quick-view (price, rating, CTA), then tap through to the full product page.
 import React from 'react'
 import { View, Text, StyleSheet, ScrollView, Image, Dimensions } from 'react-native'
-import { Pressable } from 'react-native-gesture-handler'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'
 import * as Haptics from 'expo-haptics'
-import { QuickPreview, QuickPreviewPressable } from 'react-native-quick-preview'
-import { products, type Item } from '../../data/examples'
+import { QuickPreviewPressable } from 'react-native-quick-preview'
+import { products } from '../../data/examples'
 import { ProductPreview } from '../../components/ProductPreview'
 import { ExampleHeader } from '../../components/ExampleHeader'
 import { colors, radius, spacing } from '../../theme'
@@ -28,51 +27,40 @@ export default function Shop() {
       <ExampleHeader title="Shop" hint="Long-press a product" />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         <View style={styles.grid}>
-          {products.map((product) => (
-            <QuickPreviewPressable
-              key={product.id}
-              onPress={() => router.push({ pathname: '/detail', params: { id: product.id } })}
-              renderPreview={() => <PeekWrapper id={product.id} item={product} />}
-              previewOptions={{ variant: 'sheet', accessibilityLabel: `Quick view ${product.title}` }}
-              onLongPressStart={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)}
-              style={styles.card}
-              testID={`product-${product.id}`}
-            >
-              {!!product.image && <Image source={{ uri: product.image }} style={styles.cardImage} />}
-              <View style={styles.cardBody}>
-                <Text style={styles.name} numberOfLines={1}>
-                  {product.title}
-                </Text>
-                <View style={styles.priceRow}>
-                  <Text style={styles.price}>{money(product.price)}</Text>
-                  {product.rating !== undefined && (
-                    <View style={styles.rating}>
-                      <Ionicons name="star" size={12} color="#f5a623" />
-                      <Text style={styles.ratingText}>{product.rating}</Text>
-                    </View>
-                  )}
+          {products.map((product) => {
+            const open = () => router.push({ pathname: '/detail', params: { id: product.id } })
+            return (
+              <QuickPreviewPressable
+                key={product.id}
+                onPress={open}
+                renderPreview={() => <ProductPreview item={product} />}
+                onPreviewPress={open}
+                previewOptions={{ variant: 'sheet', accessibilityLabel: `Quick view ${product.title}` }}
+                onLongPressStart={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)}
+                style={styles.card}
+                testID={`product-${product.id}`}
+              >
+                {!!product.image && <Image source={{ uri: product.image }} style={styles.cardImage} />}
+                <View style={styles.cardBody}>
+                  <Text style={styles.name} numberOfLines={1}>
+                    {product.title}
+                  </Text>
+                  <View style={styles.priceRow}>
+                    <Text style={styles.price}>{money(product.price)}</Text>
+                    {product.rating !== undefined && (
+                      <View style={styles.rating}>
+                        <Ionicons name="star" size={12} color="#f5a623" />
+                        <Text style={styles.ratingText}>{product.rating}</Text>
+                      </View>
+                    )}
+                  </View>
                 </View>
-              </View>
-            </QuickPreviewPressable>
-          ))}
+              </QuickPreviewPressable>
+            )
+          })}
         </View>
       </ScrollView>
     </SafeAreaView>
-  )
-}
-
-function PeekWrapper({ id, item }: { id: string; item: Item }) {
-  const router = useRouter()
-  return (
-    <Pressable
-      style={{ alignSelf: 'stretch' }}
-      onPress={() => {
-        QuickPreview.close()
-        router.push({ pathname: '/detail', params: { id } })
-      }}
-    >
-      <ProductPreview item={item} />
-    </Pressable>
   )
 }
 

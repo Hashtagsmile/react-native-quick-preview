@@ -1,8 +1,7 @@
 // API — a documentation-style reference: setup, every way to present a preview,
 // each with copy-pasteable code and a live "Run it" demo.
 import React, { useState, useCallback } from 'react'
-import { View, Text, StyleSheet, ScrollView } from 'react-native'
-import { Pressable } from 'react-native-gesture-handler'
+import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import {
@@ -240,7 +239,7 @@ export default function API() {
           title="QuickPreviewScrollView"
           description={
             <Text style={styles.body}>
-              Wrap long content so scrolling and swipe-to-dismiss don't fight each other.
+              Wrap long content to scroll it inside the sheet. Dragging the top edge closes the sheet.
             </Text>
           }
           code={SCROLL}

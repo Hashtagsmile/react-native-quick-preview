@@ -17,6 +17,8 @@ export type {
   QuickPreviewSize,
   QuickPreviewController,
   QuickPreviewAction,
+  QuickPreviewActionGroup,
+  QuickPreviewMenuItem,
   QuickPreviewColorScheme,
   QuickPreviewOrigin,
 } from './types'

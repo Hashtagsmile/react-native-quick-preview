@@ -2,8 +2,7 @@
 // file to peek it without opening: images peek as a popover, documents peek as a
 // scrollable sheet (QuickPreviewScrollView). Tap the peek to open the file.
 import React from 'react'
-import { View, Text, StyleSheet, ScrollView } from 'react-native'
-import { Pressable } from 'react-native-gesture-handler'
+import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'

@@ -25,6 +25,13 @@ jest.mock('react-native-reanimated', () => {
   }
 })
 
+// The backdrop's tap is a gesture-handler gesture. This test is about the
+// safe-area provider, not gestures, so the detector is a passthrough.
+jest.mock('react-native-gesture-handler', () => ({
+  ...jest.requireActual('react-native-gesture-handler'),
+  GestureDetector: ({ children }: { children: React.ReactNode }) => children,
+}))
+
 import { QuickPreviewRoot } from '../internal/QuickPreviewRoot'
 
 // Regression: the peek must not crash the host app when no <SafeAreaProvider>

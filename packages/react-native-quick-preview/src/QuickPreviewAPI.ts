@@ -4,9 +4,20 @@ import type React from 'react'
 
 // Persist across Fast Refresh / HMR
 const STORE = Symbol.for('rnqp.controller')
-type Store = { controller: QuickPreviewController | null }
+type Mounted = { controller: QuickPreviewController; depth: number }
+type Store = {
+  controller: QuickPreviewController | null
+  /** Every mounted provider's controller and nesting depth, oldest first. */
+  mounted?: Mounted[]
+}
 const g = globalThis as Record<symbol, Store | undefined>
 const store: Store = g[STORE] ?? (g[STORE] = { controller: null })
+
+function pick(mounted: Mounted[]) {
+  let best: Mounted | undefined
+  for (const m of mounted) if (!best || m.depth >= best.depth) best = m
+  store.controller = best?.controller ?? null
+}
 
 function warn() {
   // __DEV__ is provided by RN/Metro; if TS complains, declare it in a globals.d.ts
@@ -31,9 +42,30 @@ function warn() {
  * ```
  */
 export const QuickPreview = {
-  /** @internal Registered by `<PreviewProvider />`. Not part of the public API. */
+  /** @internal Replaces the controller outright (tests). Not part of the public API. */
   _set(c: QuickPreviewController | null) {
     store.controller = c
+    store.mounted = c ? [{ controller: c, depth: 0 }] : []
+  },
+
+  /**
+   * @internal Called by each `<PreviewProvider />` while it is mounted, with how
+   * deeply it is nested. The innermost one handles the static calls (among
+   * equals, the most recently mounted), whatever order React mounted them in:
+   * an inner provider registers first when both mount in one commit. Unmounting
+   * it hands the calls back instead of leaving the handle empty. Returns the
+   * unregister function.
+   */
+  _register(c: QuickPreviewController, depth = 0) {
+    const mounted = (store.mounted ??= [])
+    const entry = { controller: c, depth }
+    mounted.push(entry)
+    pick(mounted)
+    return () => {
+      const i = mounted.lastIndexOf(entry)
+      if (i >= 0) mounted.splice(i, 1)
+      pick(mounted)
+    }
   },
 
   /**

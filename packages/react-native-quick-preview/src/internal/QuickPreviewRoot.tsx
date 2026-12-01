@@ -1,16 +1,23 @@
 import React from 'react'
 import { StyleSheet, View } from 'react-native'
-import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context'
 import { QuickPreviewOptions } from '../types'
 import { Backdrop } from './components/Backdrop'
 import { SheetContainer } from './components/SheetContainer'
 import { PopoverContainer } from './components/PopoverContainer'
 import { usePalette } from './theme'
+import { menuDrag, NO_MENU } from './menuDrag'
 
 // The exit animation normally reports completion itself; this only guarantees
 // the preview unmounts if that callback never arrives (unusual hosts, tests).
 const EXIT_FALLBACK_MS = 400
+
+// Close reports of roots that unmounted without an exit animation, deferred a
+// tick (see the mount effect). A root that opens runs the others first, so a
+// replaced preview still reports its close before the new one reports its open.
+type PendingReport = { timer: ReturnType<typeof setTimeout>; run: () => void }
+const pendingCloseReports = new Set<PendingReport>()
 
 export function QuickPreviewRoot({
   options,
@@ -55,14 +62,28 @@ export function QuickPreviewRoot({
     }
   }, [options?.onOpenStart, options?.onOpenEnd, options?.onCloseStart, options?.onCloseEnd])
 
-  // Lifecycle callbacks run on the JS thread. Animation completion callbacks
-  // run on the UI thread, so they reach these through runOnJS.
-  const fireOpenEnd = React.useCallback(() => cbs.current.onOpenEnd?.(), [])
-
   const closeStartedRef = React.useRef(false)
   const closedRef = React.useRef(false)
+  const openStartedRef = React.useRef(false)
+  const openEndPendingRef = React.useRef(false)
+  const openEndedRef = React.useRef(false)
   const onClosedRef = React.useRef(onClosed)
   onClosedRef.current = onClosed
+
+  // Called by the container when its entrance has finished, which is when the
+  // preview is visibly open. Not after a close has begun, and only once. An
+  // entrance can report before this root's own mount effect has run (child
+  // effects run first, and animation mocks finish synchronously): it waits for
+  // onOpenStart then.
+  const fireOpenEnd = React.useCallback(() => {
+    if (openEndedRef.current || closeStartedRef.current) return
+    if (!openStartedRef.current) {
+      openEndPendingRef.current = true
+      return
+    }
+    openEndedRef.current = true
+    cbs.current.onOpenEnd?.()
+  }, [])
 
   const finishClose = React.useCallback(() => {
     if (closedRef.current) return
@@ -71,27 +92,73 @@ export function QuickPreviewRoot({
     onClosedRef.current?.()
   }, [])
 
+  // StrictMode (development only) unmounts and remounts every effect once. The
+  // unmount report is deferred a tick so that remount can cancel it, instead of
+  // reporting a close and a second open that never happened.
+  const unmountReportRef = React.useRef<PendingReport | null>(null)
+
   React.useEffect(() => {
-    cbs.current.onOpenStart?.()
-    opacity.value = withTiming(1, { duration: 180 }, finished => {
-      if (finished) runOnJS(fireOpenEnd)()
-    })
+    const own = unmountReportRef.current
+    if (own) {
+      // StrictMode's remount: the unmount never happened.
+      clearTimeout(own.timer)
+      pendingCloseReports.delete(own)
+      unmountReportRef.current = null
+    } else {
+      // A preview this one replaced reports its close first.
+      for (const other of [...pendingCloseReports]) {
+        clearTimeout(other.timer)
+        other.run()
+      }
+      // A root shown again after a reported close (React's <Activity>) is a
+      // new open with its own close to report.
+      closeStartedRef.current = false
+      closedRef.current = false
+      openEndedRef.current = false
+      cbs.current.onOpenStart?.()
+      openStartedRef.current = true
+      if (openEndPendingRef.current) fireOpenEnd()
+    }
+    opacity.value = withTiming(1, { duration: 180 })
     return () => {
       // Unmounted without an exit animation (provider unmounted, headless
       // component hidden): still report the close.
-      if (!closeStartedRef.current) cbs.current.onCloseStart?.()
-      if (!closedRef.current) cbs.current.onCloseEnd?.()
+      const report: PendingReport = {
+        timer: setTimeout(() => report.run(), 0),
+        run: () => {
+          pendingCloseReports.delete(report)
+          unmountReportRef.current = null
+          // Reported once: an animation callback that still arrives from the
+          // unmounted containers finds the root closed.
+          const started = closeStartedRef.current
+          const closed = closedRef.current
+          closeStartedRef.current = true
+          closedRef.current = true
+          if (!started) cbs.current.onCloseStart?.()
+          if (!closed) cbs.current.onCloseEnd?.()
+        },
+      }
+      pendingCloseReports.add(report)
+      unmountReportRef.current = report
     }
     // run once (mount-only effect)
   }, [])
 
-  React.useEffect(() => {
+  // A layout effect, so onCloseStart comes before the containers' exit
+  // animations start (their effects run after this one): an exit that reports
+  // completion at once still reports it after the start.
+  React.useLayoutEffect(() => {
     if (!closing || closeStartedRef.current) return
     closeStartedRef.current = true
     cbs.current.onCloseStart?.()
     const t = setTimeout(finishClose, EXIT_FALLBACK_MS)
     return () => clearTimeout(t)
   }, [closing, finishClose])
+
+  // A preview without a menu still takes the press-and-slide slot while it is
+  // open, so a slide from its peek can't reach a menu under it.
+  const hasMenu = !!options?.actions && options.actions.length > 0
+  React.useEffect(() => (hasMenu ? undefined : menuDrag.set(NO_MENU)), [hasMenu])
 
   const containerStyle = useAnimatedStyle(() => ({ opacity: opacity.value }))
 
@@ -101,6 +168,9 @@ export function QuickPreviewRoot({
       // While closing, let touches reach the app straight away.
       pointerEvents={closing ? 'none' : 'box-none'}
       accessibilityViewIsModal={!closing}
+      // VoiceOver's escape gesture (two-finger Z) closes it, as Android's back
+      // button does, even when the backdrop doesn't: a modal needs a way out.
+      onAccessibilityEscape={closing ? undefined : onRequestClose}
     >
       <Animated.View style={[StyleSheet.absoluteFill, containerStyle]} pointerEvents="box-none">
         <Backdrop
@@ -117,6 +187,7 @@ export function QuickPreviewRoot({
             options={options}
             onRequestClose={onRequestClose}
             closing={closing}
+            onEntered={fireOpenEnd}
             onExited={finishClose}
           >
             {children}
@@ -128,6 +199,7 @@ export function QuickPreviewRoot({
             options={options}
             onRequestClose={onRequestClose}
             closing={closing}
+            onEntered={fireOpenEnd}
             onExited={finishClose}
           >
             {children}

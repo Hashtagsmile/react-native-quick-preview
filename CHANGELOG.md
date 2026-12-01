@@ -4,6 +4,49 @@ All notable changes to `react-native-quick-preview` are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.2.0] - 2026-12-01
+
+Menu sections, press-and-slide, the web context menu, and keyboard and screen-reader ways out of a preview. Plus fixes from running every option on the iOS simulator (Expo Go SDK 54, and SDK 58 with gesture-handler 3.3), an Android emulator (API 30: gesture-handler 2.28 in Expo Go SDK 54, 3.3 in Expo Go SDK 58) and in a browser (react-native-web 0.21, Expo SDK 54 and 58), each reproduced before and checked after. A minor version because some of them change what an app can observe; see the notes on each. Nothing has been run on a physical device, and the VoiceOver and TalkBack changes have not been checked by listening to a screen reader.
+
+### Added
+
+- **Menu sections.** `actions` also takes `{ title?, actions: [...] }` groups: their rows are set apart by a wider gap, under an optional heading. Plain actions next to each other form a section of their own, so existing `actions` arrays render as before. New types: `QuickPreviewActionGroup`, `QuickPreviewMenuItem`.
+- **Press and slide.** As in the native menu, the finger that long-pressed an item can stay down, slide onto a menu row (it's highlighted) and lift to choose it. Lifting anywhere else, without having moved 10 pt from where the peek opened, or after the system cancelled the touch, chooses nothing, and the finger only reaches the menu of the preview it opened. Lists still scroll: the slide only starts once the long press has fired.
+- **Context menu on the web.** The context menu (right-click, the menu key or Shift+F10) on a `QuickPreviewPressable` opens its preview, so it can be opened without a long press. A disabled item says so to screen readers.
+- **Ways out for screen readers and keyboards.** VoiceOver's escape gesture (two-finger Z) closes the preview, and so does Escape on the web, even when the backdrop doesn't close it. On the web the app behind an open preview is `inert`, and focus goes back where it was when the preview closes.
+
+### Fixed
+
+- **Menu actions and `onPreviewPress` work on Android.** Both were gesture-handler `Pressable`s. On Android their native button never received a layout event (gesture-handler 2.28, Expo Go SDK 54), so each took itself to be 0×0 and dropped every press. 2.1.x renders them the same way, so in that setup no menu action and no peek-and-pop tap has done anything since 2.1.0. They are React Native's `Pressable` now.
+- **Menu rows work on the web.** Every action row ignored clicks in a browser (Expo Snack's web preview included): gesture-handler's Pressable starts a press on web only when its DOM role is `button`, and the rows' `menuitem` role replaced it. With React Native's `Pressable` the rows take clicks, and Enter when focused.
+- **TalkBack and VoiceOver focus return to the item.** Hiding the app behind an open preview took the screen reader's focus off the `QuickPreviewPressable`; it goes back to it when the preview has closed.
+- **VoiceOver lists no raw "activate" action.** iOS reads every accessibility action out by name; the item and the backdrop now activate the standard way.
+- **`QuickPreviewScrollView` scrolls in the sheet on Android.** It was React Native's `ScrollView`, and the sheet's swipe took every drag before it, so the content never moved. It is gesture-handler's `ScrollView` now: a drag that starts on the content scrolls it, and the sheet closes from its top edge.
+- **A press of any length before the long press is a tap.** `QuickPreviewPressable` ignored a release held between 220 ms and `delay` (350 ms by default): neither `onPress` nor the peek ran, and the item only bounced.
+- **VoiceOver reads "Show preview".** iOS names a custom accessibility action after its `name`, so the long-press action was read out as "longpress". On iOS it's now named after `accessibilityPreviewLabel`; Android keeps its standard long-click action with the label.
+- **`dismissOnPanDown: false` really stops the swipe.** A fast downward flick still closed the sheet. The pan is now off, so the sheet doesn't move at all.
+- **The sheet fits on screen.** With tall content it grew past the top of the screen, and a `QuickPreviewScrollView` inside had no bounded height to scroll in. It's now never taller than the screen below the status bar. When content is cut (by that or by `size`), the menu stays visible instead of being clipped off the bottom.
+- **`dismissOnBackdropPress: false` blocks the app behind.** The dimmed area let taps and scrolls through to the app under the preview. It now takes them and does nothing. Its tap target always has a background, invisible under the dim: on Android, gesture-handler looks past a view without a gesture of its own unless it has a background, so a tap on the dim (with a custom `renderBackdrop` or a transparent `backdropColor` too) could also run a gesture-handler gesture of the app underneath. Checked on an Android emulator with gesture-handler 3.
+- **`PreviewProvider defaultOptions` apply everywhere.** `QuickPreviewPressable` overrode `variant` with its own value, and `QuickPreviewComponent` ignored the defaults entirely. One exception stays on purpose: a `QuickPreviewPressable` peek closes on a tap outside it unless its own `previewOptions` say otherwise, because on iOS that tap may be its only way out.
+- **Android back closes the preview first.** The provider's listener was registered once at mount, so any navigator that subscribed later handled back first and popped the screen under an open preview. The listener is now added when a preview opens. `QuickPreviewComponent` gets the same, and calls `onClose` on back as its docs said.
+- **TalkBack stays inside the preview.** `accessibilityViewIsModal` only works on iOS; on Android the app behind the preview is now hidden from TalkBack while one is open.
+- **`onOpenEnd` fires when the preview has arrived**, at the end of the card's or sheet's entrance (about 300 ms), not after a 180 ms fade while it was still moving. It no longer fires after a close has started, and a sheet grabbed during its slide-in reports it once it settles back. When `present()` replaces an open preview, the old one's close callbacks still come before the new one's `onOpenStart`.
+- **`present()` with nothing to show** (`null`, `undefined`, `false`) closes instead of reporting an open preview that never renders, which also swallowed the next back press.
+- **Two `PreviewProvider`s**: unmounting the inner one left the static `QuickPreview` handle empty. It now falls back to the outer one. The innermost provider takes the static calls even when both mount at once (a provider inside a native modal screen).
+- **No BackHandler error on the web.** Outside Expo (Next.js, Vite, webpack) react-native-web logged an error on every open; the back button is only listened to on Android.
+- **A `close()` right after `present()`** with an `origin` could be overridden by the entrance still waiting on its measurement.
+- **React StrictMode** (development) reported a close and a second open on every open.
+
+### Changed
+
+- The open announcement uses `accessibilityLabel` when you pass one ("Product opened" instead of "Quick preview opened"). A `QuickPreviewPressable`'s own `accessibilityLabel` names its preview.
+- Menu rows are React Native `Pressable`s: `menuitem`s in a `menu` with section titles as headings on iOS and Android, and on the web `button`s in named groups (a web `menu` promises arrow-key navigation).
+- On Android, a long press gives up when the finger drifts 8 dp, Android's own long-press slop, instead of 10.
+- `actions` (in `QuickPreviewOptions` and on `QuickPreviewPressable`) is typed `QuickPreviewMenuItem[]` instead of `QuickPreviewAction[]`. Passing an array of actions compiles as before. Code that reads the entries through these types (for example a wrapper typed with `QuickPreviewOptions['actions']` that maps or filters them) needs to narrow each entry first: `'actions' in item` means it's a section, which has no `onPress` and an optional `title`. Or type your own array as `QuickPreviewAction[]`.
+- In a sheet with a fixed height (`containerStyle` `height`), the content fills the space and the menu sits at the bottom. Content positioned `absolute` at the top level of a sheet is placed within the content area, between the grabber and the menu.
+- Docs: a shadow on `containerStyle` needs `boxShadow` on React Native 0.76+ (the container clips, which hides the older `shadow*` props on iOS; the README shows what to do on older versions); the sheet's top corners and vertical padding take the longhand props; `accessibilityRole` is read by web screen readers only. The README said to put gesture-handler touchables inside a preview; it now says React Native's `Pressable`, the one that works on Android. With `onPreviewPress` the peek is one button for screen readers; the README says so. The popover closes on a tap outside or back, not on a swipe (only the sheet swipes). The README also documents `QuickPreviewComponent`'s props, a second `PreviewProvider` inside a native modal, what a second `present()` replaces, the popover's height cap (86% of the screen), and that press-and-slide is `QuickPreviewPressable`'s alone.
+- The example app's screens open the item with `onPreviewPress` (React Native's `Pressable` where a peek needs its own), instead of a gesture-handler `Pressable` inside the peek, and the Team screen's Message and Call are menu actions instead of buttons that couldn't be pressed.
+
 ## [2.1.3] - 2026-11-30
 
 ### Fixed
@@ -142,12 +185,13 @@ Initial public release.
 
 - `<QuickPreview>` controlled modal component with fade/scale animations, swipe-to-close, backdrop press handling, light/dark theme, and long-press-to-open examples.
 
+[2.2.0]: https://github.com/Hashtagsmile/react-native-quick-preview/compare/v2.1.3...v2.2.0
 [2.1.3]: https://github.com/Hashtagsmile/react-native-quick-preview/compare/v2.1.2...v2.1.3
 [2.1.2]: https://github.com/Hashtagsmile/react-native-quick-preview/compare/v2.1.1...v2.1.2
 [2.1.1]: https://github.com/Hashtagsmile/react-native-quick-preview/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/Hashtagsmile/react-native-quick-preview/compare/v2.0.2...v2.1.0
 [2.0.2]: https://github.com/Hashtagsmile/react-native-quick-preview/compare/v2.0.1...v2.0.2
 [2.0.1]: https://github.com/Hashtagsmile/react-native-quick-preview/compare/v2.0.0...v2.0.1
-[2.0.0]: https://github.com/Hashtagsmile/react-native-quick-preview/compare/v1.0.5...v2.0.0
+[2.0.0]: https://github.com/Hashtagsmile/react-native-quick-preview/releases/tag/v2.0.0
 [1.0.5]: https://www.npmjs.com/package/react-native-quick-preview/v/1.0.5
 [1.0.4]: https://www.npmjs.com/package/react-native-quick-preview/v/1.0.4
