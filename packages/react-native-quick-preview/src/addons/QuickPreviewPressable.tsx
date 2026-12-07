@@ -1,6 +1,6 @@
 import React from 'react'
 import { AccessibilityInfo, Platform, Pressable } from 'react-native'
-import type { AccessibilityActionEvent, StyleProp, View, ViewStyle } from 'react-native'
+import type { AccessibilityActionEvent, StyleProp, ViewStyle } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
   runOnJS,
@@ -9,9 +9,11 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 import { QuickPreview } from '../QuickPreviewAPI'
-import { QuickPreviewDefaultsContext } from '../context'
+import { QuickPreviewContext, QuickPreviewDefaultsContext } from '../context'
+import { useLabels } from '../internal/labels'
 import { menuDrag } from '../internal/menuDrag'
 import type { QuickPreviewMenuItem, QuickPreviewOptions } from '../types'
+import type { ViewInstance } from '../internal/viewInstance'
 
 // How far the finger must travel after the peek opens before a release counts
 // as choosing a row: lifting in place never picks a row that happens to have
@@ -73,7 +75,10 @@ export type QuickPreviewPressableProps = {
    */
   accessible?: boolean
   accessibilityLabel?: string
-  /** Label of the screen-reader action that opens the preview. Default "Show preview" */
+  /**
+   * Label of the screen-reader action that opens the preview. Default: the
+   * provider's `labels.showPreview` ("Show preview").
+   */
   accessibilityPreviewLabel?: string
   testID?: string
 }
@@ -93,12 +98,19 @@ export function QuickPreviewPressable({
   style,
   accessible,
   accessibilityLabel,
-  accessibilityPreviewLabel = 'Show preview',
+  accessibilityPreviewLabel,
   testID,
 }: QuickPreviewPressableProps) {
   const s = useSharedValue(1)
-  const ref = React.useRef<View>(null)
+  const ref = React.useRef<ViewInstance>(null)
   const defaults = React.useContext(QuickPreviewDefaultsContext)
+  // The provider this item is under: the peek opens in its layer, with its
+  // defaults. That is the app's root provider, or the one a native modal
+  // wraps its content in. Only without any provider above does it fall back
+  // to the static handle (which warns in development).
+  const controller = React.useContext(QuickPreviewContext) ?? QuickPreview
+  const labels = useLabels()
+  const previewLabel = accessibilityPreviewLabel ?? labels.showPreview
 
   // Hiding the app from the screen reader while the preview is open takes its
   // focus off this item; give it back when the preview has closed.
@@ -122,7 +134,7 @@ export function QuickPreviewPressable({
     return (
       <Pressable
         onPress={() => {
-          QuickPreview.close()
+          controller.close()
           onPreviewPress()
         }}
         accessibilityRole="button"
@@ -142,7 +154,7 @@ export function QuickPreviewPressable({
     // callback that would have run is theirs if they set one.
     const onCloseEnd = previewOptions?.onCloseEnd ?? defaults?.onCloseEnd
     const present = (origin?: QuickPreviewOptions['origin']) =>
-      QuickPreview.present(buildPreview(), {
+      controller.present(buildPreview(), {
         dismissOnBackdropPress: true,
         // The preview is named after the item ("Trail Runner opened").
         ...(accessibilityLabel ? { accessibilityLabel } : null),
@@ -174,69 +186,84 @@ export function QuickPreviewPressable({
     })
   }
 
-  const longPress = Gesture.LongPress()
-    .enabled(!disabled)
-    .minDuration(delay)
-    .maxDistance(longPressMaxDist())
-    .onTouchesDown(() => {
-      s.value = withTiming(scale, { duration: 90 })
-    })
-    .onFinalize(() => {
-      s.value = withTiming(1, { duration: 120 })
-    })
-    .onStart(() => {
-      runOnJS(openPreview)()
-    })
+  // The gestures are built once per configuration, as gesture-handler
+  // recommends: rebuilding them on every render of every item in a long list
+  // reattaches their handlers each time. Their callbacks reach the latest
+  // props through this ref.
+  const latest = React.useRef({ openPreview, onPress })
+  latest.current = { openPreview, onPress }
 
-  // A release before the long press fires is a tap, however long it was held.
-  // A shorter maxDuration left a gap in which a release did nothing at all.
-  const tap = Gesture.Tap()
-    .enabled(!disabled)
-    .maxDuration(delay)
-    .onTouchesDown(() => {
-      s.value = withTiming(scale, { duration: 90 })
-    })
-    .onFinalize(() => {
-      s.value = withTiming(1, { duration: 120 })
-    })
-    .onEnd(() => {
-      if (onPress) runOnJS(onPress)()
-    })
-
-  // Press-and-slide. The long press can't follow the finger: gesture-handler
-  // cancels it once the finger moves 10 pt, even after it fired. This pan
-  // starts only when the long press does (and fails if the finger moves
-  // first, so lists still scroll), then reports where the finger is.
+  // Press-and-slide state. The long press can't follow the finger:
+  // gesture-handler cancels it once the finger moves 10 pt, even after it
+  // fired. The slide pan starts only when the long press does (and fails if
+  // the finger moves first, so lists still scroll), then reports where the
+  // finger is. `startX`/`startY` are where the slide started: the slop is
+  // measured from there, since on iOS the pan's translation still counts the
+  // drift during the long press.
   const slid = useSharedValue(false)
-  // Where the slide started. The slop is measured from here: on iOS the pan's
-  // translation still counts the drift during the long press.
   const startX = useSharedValue(0)
   const startY = useSharedValue(0)
-  const hover = (x: number, y: number) => menuDrag.hover(x, y)
-  const release = (x: number, y: number) => menuDrag.release(x, y)
-  const cancelSlide = () => menuDrag.cancel()
-  const slide = Gesture.Pan()
-    .enabled(!disabled)
-    .activateAfterLongPress(delay)
-    .onStart(e => {
-      slid.value = false
-      startX.value = e.absoluteX
-      startY.value = e.absoluteY
-    })
-    .onUpdate(e => {
-      const moved = Math.hypot(e.absoluteX - startX.value, e.absoluteY - startY.value)
-      if (!slid.value && moved < SLIDE_SLOP) return
-      slid.value = true
-      runOnJS(hover)(e.absoluteX, e.absoluteY)
-    })
-    // `success` is false when the system cancelled the touch (an alert, the
-    // lock button): that chooses nothing, wherever the finger was.
-    .onEnd((e, success) => {
-      if (slid.value && success) runOnJS(release)(e.absoluteX, e.absoluteY)
-      else runOnJS(cancelSlide)()
-    })
 
-  const gesture = Gesture.Simultaneous(Gesture.Exclusive(longPress, tap), slide)
+  const gesture = React.useMemo(() => {
+    // Created on the JS thread, so runOnJS can take them (see SheetContainer).
+    const open = () => latest.current.openPreview()
+    const press = () => latest.current.onPress?.()
+    const hover = (x: number, y: number) => menuDrag.hover(x, y)
+    const release = (x: number, y: number) => menuDrag.release(x, y)
+    const cancelSlide = () => menuDrag.cancel()
+
+    const longPress = Gesture.LongPress()
+      .enabled(!disabled)
+      .minDuration(delay)
+      .maxDistance(longPressMaxDist())
+      .onTouchesDown(() => {
+        s.value = withTiming(scale, { duration: 90 })
+      })
+      .onFinalize(() => {
+        s.value = withTiming(1, { duration: 120 })
+      })
+      .onStart(() => {
+        runOnJS(open)()
+      })
+
+    // A release before the long press fires is a tap, however long it was held.
+    // A shorter maxDuration left a gap in which a release did nothing at all.
+    const tap = Gesture.Tap()
+      .enabled(!disabled)
+      .maxDuration(delay)
+      .onTouchesDown(() => {
+        s.value = withTiming(scale, { duration: 90 })
+      })
+      .onFinalize(() => {
+        s.value = withTiming(1, { duration: 120 })
+      })
+      .onEnd(() => {
+        runOnJS(press)()
+      })
+
+    const slide = Gesture.Pan()
+      .enabled(!disabled)
+      .activateAfterLongPress(delay)
+      .onStart(e => {
+        slid.value = false
+        startX.value = e.absoluteX
+        startY.value = e.absoluteY
+      })
+      .onUpdate(e => {
+        const moved = Math.hypot(e.absoluteX - startX.value, e.absoluteY - startY.value)
+        if (!slid.value && moved < SLIDE_SLOP) return
+        slid.value = true
+        runOnJS(hover)(e.absoluteX, e.absoluteY)
+      })
+      // `success` is false when the system cancelled the touch (an alert, the
+      // lock button): that chooses nothing, wherever the finger was.
+      .onEnd((e, success) => {
+        if (slid.value && success) runOnJS(release)(e.absoluteX, e.absoluteY)
+        else runOnJS(cancelSlide)()
+      })
+
+    return Gesture.Simultaneous(Gesture.Exclusive(longPress, tap), slide)
+  }, [disabled, delay, scale, s, slid, startX, startY])
 
   // iOS on the New Architecture lists every accessibility action as a custom
   // action read out by its name (RCTViewComponentView), so VoiceOver would say
@@ -245,10 +272,10 @@ export function QuickPreviewPressable({
   // double tap calls. Android keeps its standard 'activate' and 'longpress'
   // (long-click) actions, and announces the label.
   const ios = Platform.OS === 'ios'
-  const previewActionName = ios ? accessibilityPreviewLabel : 'longpress'
+  const previewActionName = ios ? previewLabel : 'longpress'
   const accessibilityActions = ios
-    ? [{ name: previewActionName, label: accessibilityPreviewLabel }]
-    : [{ name: 'activate' }, { name: previewActionName, label: accessibilityPreviewLabel }]
+    ? [{ name: previewActionName, label: previewLabel }]
+    : [{ name: 'activate' }, { name: previewActionName, label: previewLabel }]
 
   const onAccessibilityAction = (e: AccessibilityActionEvent) => {
     if (disabled) return

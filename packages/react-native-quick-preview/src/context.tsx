@@ -1,9 +1,11 @@
 import React from 'react'
 import { BackHandler, AccessibilityInfo, Platform, StyleSheet, View } from 'react-native'
-import { QuickPreviewOptions, QuickPreviewController } from './types'
+import type { QuickPreviewOptions, QuickPreviewController, QuickPreviewLabels } from './types'
+import type { ViewInstance } from './internal/viewInstance'
 import { QuickPreviewRoot } from './internal/QuickPreviewRoot'
 import { OverlayContext, useOverlayLayer } from './internal/Overlay'
 import { QuickPreview as QuickPreviewStatic } from './QuickPreviewAPI'
+import { QuickPreviewLabelsContext, mergeLabels } from './internal/labels'
 
 export const QuickPreviewContext = React.createContext<QuickPreviewController | null>(null)
 
@@ -31,15 +33,22 @@ export const QuickPreviewDefaultsContext = React.createContext<Partial<QuickPrev
  *
  * Pass `defaultOptions` to set app-wide defaults (e.g. `colorScheme: 'system'`);
  * options passed to `present()`, `QuickPreviewPressable` or `QuickPreviewComponent`
- * override them.
+ * override them. Pass `labels` to translate what screen readers hear.
  */
 export function PreviewProvider({
   children,
   defaultOptions,
+  labels,
 }: {
   children: React.ReactNode
   /** App-wide defaults merged under every preview's options. */
   defaultOptions?: Partial<QuickPreviewOptions>
+  /**
+   * Screen-reader text of the library's own parts (announcements, the
+   * backdrop's close button, the "Show preview" action). Unset ones come from
+   * an enclosing provider, else the English defaults. See {@link QuickPreviewLabels}.
+   */
+  labels?: Partial<QuickPreviewLabels>
 }) {
   const [content, setContent] = React.useState<React.ReactNode | null>(null)
   const [options, setOptions] = React.useState<QuickPreviewOptions | undefined>(undefined)
@@ -50,10 +59,16 @@ export function PreviewProvider({
   const presentationRef = React.useRef(0)
   const openRef = React.useRef(false)
   const depth = React.useContext(ProviderDepthContext) + 1
-  const appRef = React.useRef<View>(null)
+  const appRef = React.useRef<ViewInstance>(null)
   const defaultsRef = React.useRef(defaultOptions)
   defaultsRef.current = defaultOptions
   const { api: overlayApi, layer: overlayLayer } = useOverlayLayer()
+  const parentLabels = React.useContext(QuickPreviewLabelsContext)
+  const mergedLabels = React.useMemo(() => mergeLabels(parentLabels, labels), [parentLabels, labels])
+  // Read by close() and present() when they announce, so a change of labels
+  // doesn't change the controller (and re-register the static handle).
+  const labelsRef = React.useRef(mergedLabels)
+  labelsRef.current = mergedLabels
 
   const announce = React.useCallback((msg: string) => {
     // eslint-disable-next-line no-empty
@@ -65,7 +80,7 @@ export function PreviewProvider({
     if (!openRef.current) return
     openRef.current = false
     setClosing(true)
-    announce('Quick preview closed')
+    announce(labelsRef.current.closed)
   }, [announce])
 
   // Called by the root once the exit animation has finished.
@@ -92,8 +107,9 @@ export function PreviewProvider({
       setPresentationId(presentationRef.current)
       setClosing(false)
       setContent(() => node)
+      const { opened, preview } = labelsRef.current
       const label = opts?.accessibilityLabel ?? defaultsRef.current?.accessibilityLabel
-      announce(`${label ?? 'Quick preview'} opened`)
+      announce(opened(label ?? preview))
     },
     [announce, close]
   )
@@ -162,6 +178,7 @@ export function PreviewProvider({
     <QuickPreviewContext.Provider value={value}>
       <ProviderDepthContext.Provider value={depth}>
       <QuickPreviewDefaultsContext.Provider value={defaultOptions}>
+      <QuickPreviewLabelsContext.Provider value={mergedLabels}>
         <OverlayContext.Provider value={overlayApi}>
           <View style={styles.host} collapsable={false} pointerEvents="box-none">
             {/* collapsable={false}: a view that Android may flatten away gets
@@ -190,6 +207,7 @@ export function PreviewProvider({
             ) : null}
           </View>
         </OverlayContext.Provider>
+      </QuickPreviewLabelsContext.Provider>
       </QuickPreviewDefaultsContext.Provider>
       </ProviderDepthContext.Provider>
     </QuickPreviewContext.Provider>

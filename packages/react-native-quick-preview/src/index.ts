@@ -21,6 +21,7 @@ export type {
   QuickPreviewMenuItem,
   QuickPreviewColorScheme,
   QuickPreviewOrigin,
+  QuickPreviewLabels,
 } from './types'
 export { QuickPreviewScrollView } from './internal/components/QuickPreviewScrollView'
 

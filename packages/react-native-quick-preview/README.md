@@ -148,7 +148,7 @@ If Reanimated and Gesture Handler are already installed, adding this library is 
 - **Peer dependencies** (must be installed in your app): `react-native-reanimated` (≥ 3; both Reanimated 3 and 4 are supported), `react-native-gesture-handler` (≥ 2; 2.x and 3.x are supported), `react-native-safe-area-context` (≥ 4).
 - **Reanimated's Babel plugin** must be configured — this is required, not optional. React Native consumes this library's TypeScript source (the standard distribution model for Reanimated libraries), so the plugin transforms its worklets as part of your app's build. Expo configures it for you via `babel-preset-expo`; bare RN apps add it manually (`react-native-worklets/plugin` on Reanimated 4, `react-native-reanimated/plugin` on Reanimated 3). On Expo SDK 54 and later, do **not** also add the plugin by hand — `babel-preset-expo` already includes it, and a duplicate breaks worklets.
 - Your app must render `<PreviewProvider>` at its root, inside a `<GestureHandlerRootView>` (step 2 above). With Gesture Handler 3 this is enforced: a missing `GestureHandlerRootView` throws in development instead of silently ignoring gestures.
-- **Inside a native modal** (React Native's `<Modal>`, or a native-stack screen presented modally on iOS, e.g. `presentation: 'modal'`), a preview from the root provider opens behind the modal. Give the modal its own provider: wrap its content in `<GestureHandlerRootView style={{ flex: 1 }}><PreviewProvider>…</PreviewProvider></GestureHandlerRootView>`. `useQuickPreview()` uses the nearest provider. The static `QuickPreview`, which `QuickPreviewPressable` also uses, goes to the innermost provider mounted anywhere in the app, and back to the root one once the modal unmounts. So only nest a provider in a screen that unmounts when it closes, not in one that stays mounted, such as a tab.
+- **Inside a native modal** (React Native's `<Modal>`, or a native-stack screen presented modally on iOS, e.g. `presentation: 'modal'`), a preview from the root provider opens behind the modal. Give the modal its own provider: wrap its content in `<GestureHandlerRootView style={{ flex: 1 }}><PreviewProvider>…</PreviewProvider></GestureHandlerRootView>`. `QuickPreviewPressable` and `useQuickPreview()` use the nearest provider above them, with its `defaultOptions` and `labels`. Only the static `QuickPreview` doesn't know where it's called from: it goes to the innermost provider mounted anywhere in the app, and back to the root one once the modal unmounts. If you call it while a nested provider stays mounted (in a tab, say), use `useQuickPreview()` there instead.
 - `<SafeAreaProvider>` (from `react-native-safe-area-context`) is **recommended** so a sheet (`variant: 'sheet'`) stays below the status bar and clears the home indicator (the centered popover doesn't use insets), but **not required**. Without one the preview falls back to zero insets instead of crashing. React Navigation and Expo Router already mount it, so most apps have it.
 - `expo-haptics` is **optional** — only needed if you want haptics; pass it to `QuickPreviewPressable` via `onLongPressStart`.
 
@@ -199,7 +199,7 @@ import { QuickPreviewPressable } from 'react-native-quick-preview'
 | `disabled` | `boolean`, default `false`. Ignore taps, long-presses and accessibility actions. |
 | `style` | `StyleProp<ViewStyle>`. Style of the wrapper (the part that scales). |
 | `accessibilityLabel` | `string`. Label of the item for screen readers. |
-| `accessibilityPreviewLabel` | `string`, default `'Show preview'`. Name of the screen-reader action that opens the peek. |
+| `accessibilityPreviewLabel` | `string`, default: the provider's `labels.showPreview` (`'Show preview'`). Name of the screen-reader action that opens the peek. |
 | `accessible` | `boolean`, default `true`. The item and its children are one screen-reader element: a button with the preview action. With `false`, VoiceOver and TalkBack reach the children one by one, and the preview action is gone. |
 | `testID` | `string`. Test ID of the wrapper, for end-to-end tests. |
 
@@ -303,7 +303,7 @@ present(
 
 ## Scrollable previews
 
-If the preview content scrolls, put it in a `QuickPreviewScrollView`. The sheet is never taller than the screen below the status bar, so long content scrolls inside it. A drag that starts on the content scrolls it; dragging the sheet's top edge closes it. Use it rather than React Native's `ScrollView`, which on Android never scrolls inside the sheet: the sheet's swipe takes the drag first. `QuickPreviewScrollView` is gesture-handler's `ScrollView`, which takes part in the same gesture handling as the sheet.
+If the preview content scrolls, put it in a `QuickPreviewScrollView`. The sheet is never taller than the screen below the status bar, so long content scrolls inside it. A drag that starts on the content scrolls it; dragging the sheet's top edge closes it. Use it rather than React Native's `ScrollView`: on Android a downward drag on React Native's goes to the sheet's swipe instead of scrolling it back up. `QuickPreviewScrollView` is gesture-handler's `ScrollView`, which takes part in the same gesture handling as the sheet. The sheet's swipe starts only on a downward drag and gives way to a sideways one, so a horizontal list in the sheet (a photo carousel) keeps its swipes.
 
 ```tsx
 import { QuickPreviewScrollView } from 'react-native-quick-preview'
@@ -325,7 +325,7 @@ Available from `useQuickPreview()` and the static `QuickPreview`. Presents `node
 | Option | Description |
 | --- | --- |
 | `variant` | `'popover' \| 'sheet'`, default `'popover'`. Centered card or bottom sheet. |
-| `size` | `'auto' \| number \| { maxHeight?, maxWidth? }`, default `'auto'`. A number caps the height, an object caps height and/or width, `'auto'` fits the content. The popover, card and menu together, is never taller than 86% of the screen. The sheet is never taller than the screen below the status bar. In both, the menu stays visible when the content is cut. |
+| `size` | `'auto' \| number \| { maxHeight?, maxWidth? }`, default `'auto'`. A number caps the height, an object caps height and/or width, `'auto'` fits the content. The popover, card and menu together, is never taller than 86% of the screen. The sheet is never taller than the screen below the status bar, and a sheet narrowed by `maxWidth` is centred. In both, the menu stays visible when the content is cut. |
 | `dismissOnBackdropPress` | `boolean`, default `true`. Close when the area outside the preview is tapped. With `false`, that tap does nothing; the app behind the preview never gets it. |
 | `dismissOnPanDown` | `boolean`, default `true`. Close on a swipe down (sheet only). With `false`, the sheet doesn't move at all. |
 | `actions` | `QuickPreviewMenuItem[]`. Context-menu rows (or `{ title?, actions }` sections): under the popover, or at the bottom of the sheet. |
@@ -378,24 +378,38 @@ It doesn't announce opening or closing, and it closes without an exit animation 
 
 | Export | Purpose |
 | --- | --- |
-| `PreviewProvider` | Hosts the preview layer; mount at the root, and again inside a native modal. Optional `defaultOptions` prop |
+| `PreviewProvider` | Hosts the preview layer; mount at the root, and again inside a native modal. Optional `defaultOptions` and `labels` props |
 | `useQuickPreview` | Controller from React context (throws outside the provider) |
 | `QuickPreview` | Static controller handle (safe no-op before mount) |
 | `QuickPreviewPressable` | Long-press-to-preview wrapper with tap-through |
 | `QuickPreviewScrollView` | ScrollView for scrollable preview content |
 | `QuickPreviewComponent` | Controlled preview: you own `visible` (see below) |
 
-TypeScript types: `QuickPreviewOptions`, `QuickPreviewVariant`, `QuickPreviewSize`, `QuickPreviewController`, `QuickPreviewAction`, `QuickPreviewActionGroup`, `QuickPreviewMenuItem`, `QuickPreviewColorScheme`, `QuickPreviewOrigin`.
+TypeScript types: `QuickPreviewOptions`, `QuickPreviewVariant`, `QuickPreviewSize`, `QuickPreviewController`, `QuickPreviewAction`, `QuickPreviewActionGroup`, `QuickPreviewMenuItem`, `QuickPreviewColorScheme`, `QuickPreviewOrigin`, `QuickPreviewLabels`.
 
 ## Accessibility
 
-A long-press is hard to perform with VoiceOver or TalkBack, so `QuickPreviewPressable` exposes the peek as an accessibility action. Screen-reader users get **"Show preview"** (rename it with `accessibilityPreviewLabel`) next to the normal activate action, which runs `onPress`. On the web, Enter or Space runs `onPress` (gesture-handler 2.19 or later) and the context menu (right-click, the menu key or Shift+F10) opens the preview.
+A long-press is hard to perform with VoiceOver or TalkBack, so `QuickPreviewPressable` exposes the peek as an accessibility action. Screen-reader users get **"Show preview"** (rename it for the whole app with `labels`, below, or per item with `accessibilityPreviewLabel`) next to the normal activate action, which runs `onPress`. On the web, Enter or Space runs `onPress` (gesture-handler 2.19 or later) and the context menu (right-click, the menu key or Shift+F10) opens the preview.
 
 Also:
-- `present()` and `QuickPreviewPressable` announce opening ("Product opened", from the `accessibilityLabel` option or the `QuickPreviewPressable`'s own label, or "Quick preview opened") and closing ("Quick preview closed") via `AccessibilityInfo.announceForAccessibility`. `QuickPreviewComponent` doesn't announce.
+- `present()` and `QuickPreviewPressable` announce opening ("Product opened", from the `accessibilityLabel` option or the `QuickPreviewPressable`'s own label, or "Quick preview opened") and closing ("Quick preview closed") via `AccessibilityInfo.announceForAccessibility`. `labels.opened` and `labels.closed` change the wording. `QuickPreviewComponent` doesn't announce.
 - While open, focus stays inside the preview: on iOS through `accessibilityViewIsModal`, on Android by hiding the app behind it from TalkBack, on the web by making the app `inert`. When it closes, focus goes back to the `QuickPreviewPressable` (on the web, to whatever had it).
-- The backdrop is an accessible "Close preview" button. The Android back button, VoiceOver's escape gesture and, on the web, Escape close the preview, including `QuickPreviewComponent`, even when the backdrop doesn't.
+- The backdrop is an accessible "Close preview" button (`labels.closePreview`). The Android back button, VoiceOver's escape gesture and, on the web, Escape close the preview, including `QuickPreviewComponent`, even when the backdrop doesn't.
 - Action rows are `menuitem`s (`button`s on the web) with their titles as labels, and disabled rows report it.
+
+**Translating what screen readers say.** The library's own words are English by default. Pass the ones you translate as `labels` on `PreviewProvider`; the rest stay English. A provider nested inside a modal uses its parent's `labels` unless it sets its own.
+
+```tsx
+<PreviewProvider
+  labels={{
+    preview: 'Förhandsvisning', // a preview without its own accessibilityLabel
+    opened: name => `${name} öppnad`, // announced on open
+    closed: 'Förhandsvisning stängd', // announced on close
+    closePreview: 'Stäng förhandsvisning', // the backdrop's button
+    showPreview: 'Visa förhandsvisning', // QuickPreviewPressable's action
+  }}
+>
+```
 
 ## Example app
 
@@ -432,7 +446,6 @@ Be clear-eyed about what this is and isn't:
 - **Haptics aren't automatic.** Native context menus fire system haptics for free; here you wire them via `onLongPressStart` (one line — see `QuickPreviewPressable`).
 - **One preview at a time.** Calling `present()` while a preview is open replaces it, content and options; previews don't stack.
 - **Light theme by default.** Opt into `colorScheme: 'system'` (or `'dark'`). The default stays light so upgrading from 2.0 doesn't change your app's look.
-- **Built-in screen-reader strings are English.** The open announcement adds " opened" after your `accessibilityLabel` ("Produkt opened", or "Quick preview opened" without one), the close announcement is always "Quick preview closed", and the backdrop's close button is labelled "Close preview". None of these can be changed yet. `accessibilityLabel` (which also replaces the container's default "Quick preview" label), `accessibilityPreviewLabel` and action titles are used as given.
 - **Requires the peer setup.** Without `GestureHandlerRootView` + `PreviewProvider`, or with a missing Reanimated Babel plugin, it won't work. Expo apps get the Babel plugin automatically.
 - **The headless `QuickPreviewComponent` closes instantly.** It unmounts as soon as `visible` turns false, so it has no exit animation. The provider-based API (`QuickPreviewPressable`, `present()`) animates out.
 

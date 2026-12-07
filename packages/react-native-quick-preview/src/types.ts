@@ -187,6 +187,54 @@ export type QuickPreviewOptions = {
 }
 
 /**
+ * The words screen readers hear from the library's own parts. Pass the ones you
+ * translate as `labels` on `PreviewProvider`; the rest keep their English
+ * default. A nested provider uses its parent's labels unless it sets its own.
+ *
+ * @example
+ * ```tsx
+ * <PreviewProvider
+ *   labels={{
+ *     preview: 'Förhandsvisning',
+ *     opened: name => `${name} öppnad`,
+ *     closed: 'Förhandsvisning stängd',
+ *     closePreview: 'Stäng förhandsvisning',
+ *     showPreview: 'Visa förhandsvisning',
+ *   }}
+ * >
+ * ```
+ */
+export type QuickPreviewLabels = {
+  /**
+   * Name of a preview that has no `accessibilityLabel` of its own.
+   * @defaultValue `'Quick preview'`
+   */
+  preview: string
+  /**
+   * Announced when a preview opens, given its name (its `accessibilityLabel`,
+   * or `preview`).
+   * @defaultValue `` name => `${name} opened` ``
+   */
+  opened: (name: string) => string
+  /**
+   * Announced when a preview closes.
+   * @defaultValue `'Quick preview closed'`
+   */
+  closed: string
+  /**
+   * The backdrop's button that closes the preview.
+   * @defaultValue `'Close preview'`
+   */
+  closePreview: string
+  /**
+   * The screen-reader action on `QuickPreviewPressable` that opens its preview.
+   * Its `accessibilityPreviewLabel` prop overrides it per item.
+   * @defaultValue `'Show preview'`
+   */
+  showPreview: string
+}
+
+/**
  * The imperative controller returned by {@link useQuickPreview} and exposed as the
  * static `QuickPreview` handle. Use it to open, update, and close previews.
  */

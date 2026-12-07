@@ -41,7 +41,9 @@ import { QuickPreviewPressable } from '../addons/QuickPreviewPressable'
 import { QuickPreviewRoot } from '../internal/QuickPreviewRoot'
 
 // RN runs back listeners newest first and stops at the first that returns true.
-let backListeners: Array<() => boolean | null | undefined> = []
+// Typed loosely: RN 0.88 passes the listener an event, older versions don't.
+type BackListener = (...args: never[]) => boolean | null | undefined
+let backListeners: BackListener[] = []
 function pressBack() {
   for (let i = backListeners.length - 1; i >= 0; i--) if (backListeners[i]()) return true
   return false
@@ -195,7 +197,7 @@ describe('QuickPreviewPressable', () => {
     act(() => jest.advanceTimersByTime(150))
     // The preview is named after the item; the second "Item" is the sheet.
     const sheet = screen.getAllByLabelText('Item').pop()!
-    expect(StyleSheet.flatten(sheet.props.style).bottom).toBe(0) // the sheet is pinned to the bottom
+    expect(StyleSheet.flatten(sheet.props.style).borderTopLeftRadius).toBe(16) // only the sheet rounds just its top
     jest.useRealTimers()
   })
 })

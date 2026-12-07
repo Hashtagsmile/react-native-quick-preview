@@ -62,6 +62,13 @@ function recorder(tag: string, log: string[]) {
   }
 }
 
+// The sheet starts its entrance once it knows its height, as on a device.
+function layOut(height = 300) {
+  fireEvent(screen.getByLabelText('Quick preview'), 'layout', {
+    nativeEvent: { layout: { x: 0, y: 0, width: 390, height } },
+  })
+}
+
 describe('callback order', () => {
   it('opens before it reports the end of the open, for both variants', () => {
     for (const variant of ['popover', 'sheet'] as const) {
@@ -71,6 +78,7 @@ describe('callback order', () => {
           <Text>x</Text>
         </QuickPreviewRoot>
       )
+      if (variant === 'sheet') layOut()
       expect(log).toEqual([`${variant} openStart`, `${variant} openEnd`])
       unmount()
     }
@@ -105,6 +113,7 @@ describe('close order', () => {
         <Text>x</Text>
       </QuickPreviewRoot>
     )
+    if (variant === 'sheet') layOut()
     rerender(
       <QuickPreviewRoot onRequestClose={() => {}} options={opts} closing onClosed={() => {}}>
         <Text>x</Text>

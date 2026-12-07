@@ -20,9 +20,11 @@ jest.mock('../internal/QuickPreviewRoot', () => {
       children: React.ReactNode
     }) => {
       mockRootSpy(props)
+      const { closing, onClosed } = props
       useEffect(() => {
-        if (props.closing) props.onClosed?.()
-      }, [props.closing])
+        if (closing) onClosed?.()
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- like the real root: reports once when closing turns true
+      }, [closing])
       return props.children as React.ReactElement
     },
   }

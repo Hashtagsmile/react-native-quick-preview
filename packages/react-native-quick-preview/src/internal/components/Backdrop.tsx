@@ -1,6 +1,7 @@
 import React from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
+import { useLabels } from '../labels'
 
 // The tap target's background: alpha 1/255, invisible under the dim. On
 // Android, gesture-handler stops looking for a gesture at a view without one
@@ -23,6 +24,7 @@ export function Backdrop({
   renderBackdrop?: () => React.ReactNode
   closing?: boolean
 }) {
+  const labels = useLabels()
   const opacity = useSharedValue(0)
   React.useEffect(() => {
     opacity.value = withTiming(1, { duration: 160 })
@@ -52,7 +54,7 @@ export function Backdrop({
         // A screen-reader "Close preview" button when the backdrop closes.
         accessible={interactive}
         accessibilityRole={interactive ? 'button' : undefined}
-        accessibilityLabel={interactive ? 'Close preview' : undefined}
+        accessibilityLabel={interactive ? labels.closePreview : undefined}
       />
       {renderBackdrop ? (
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
