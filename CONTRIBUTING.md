@@ -24,12 +24,11 @@ Use the [feature request template](.github/ISSUE_TEMPLATE/feature_request.md). E
 ```bash
 git clone https://github.com/<your-fork>/react-native-quick-preview.git
 cd react-native-quick-preview
-npm install
-npm run build      # build the library
+npm install        # also builds the library
 npm run example    # run the Expo example app
 ```
 
-Requires Node 22.13+ (React Native 0.88 tooling) and npm 10.
+Requires Node 22.22.2+ or 24.15+ (react-native-builder-bob, React Native 0.88 tooling) and npm 10.
 
 ### Workflow
 
@@ -41,6 +40,7 @@ Requires Node 22.13+ (React Native 0.88 tooling) and npm 10.
    npm run lint
    npm test
    npm run build
+   npm run check:package
    ```
 4. Test the behavior in the example app on iOS and/or Android.
 5. Update documentation (package README, example app) when the public API changes, and add an entry to `CHANGELOG.md` under an "Unreleased" heading.
@@ -85,7 +85,9 @@ packages/react-native-quick-preview/
 │   ├── headless/              # Low-level headless component
 │   ├── internal/              # Containers, backdrop, scroll view
 │   └── addons/                # QuickPreviewPressable
-└── tsup.config.ts             # Build configuration
+├── lib/                       # Build output (not committed)
+├── tsconfig.build.json        # Declarations for the build
+└── package.json               # Build configuration under "react-native-builder-bob"
 
 apps/expo-quick-preview-example/   # Expo Router example app
 ```

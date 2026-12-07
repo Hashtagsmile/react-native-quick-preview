@@ -38,7 +38,7 @@ This is the development monorepo. **If you just want to use the library, read th
 │       │   ├── headless/              # Low-level headless component
 │       │   ├── internal/              # Overlay, containers, action menu, backdrop, theme
 │       │   └── addons/                # QuickPreviewPressable
-│       └── tsup.config.ts             # CJS + ESM + d.ts build
+│       └── lib/                       # Built by react-native-builder-bob (ESM + types), not committed
 ├── apps/
 │   └── expo-quick-preview-example/    # Expo example app (Expo Router)
 ├── .github/workflows/                 # CI + release automation
@@ -47,27 +47,27 @@ This is the development monorepo. **If you just want to use the library, read th
 
 ## Development
 
-Requires Node 22.13+ (React Native 0.88 tooling) and npm 10 (npm workspaces).
+Requires Node 22.22.2+ or 24.15+ (react-native-builder-bob, React Native 0.88 tooling) and npm 10 (npm workspaces).
 
 ```bash
 git clone https://github.com/Hashtagsmile/react-native-quick-preview.git
 cd react-native-quick-preview
-npm install
+npm install          # also builds the library (its `prepare` script)
 
-npm run build        # build the library (tsup: CJS + ESM + types)
+npm run build        # build the library (react-native-builder-bob: ESM + types)
 npm run type-check   # TypeScript, no emit
 npm run lint         # ESLint over the library source
 npm test             # unit tests (Jest)
 npm run example      # start the Expo example app
 ```
 
-On iOS and Android the example runs the library's TypeScript source (the package's `react-native` entry), so changes in `packages/react-native-quick-preview/src` hot-reload without a rebuild. The web build and TypeScript in the example (your editor's types) read the built `dist`: run `npm run build` once after cloning, and keep `npm run dev` running (it rebuilds on save) while you work on web behaviour or the public types.
+On iOS and Android the example runs the library's TypeScript source (the package's `react-native` entry), so changes in `packages/react-native-quick-preview/src` hot-reload without a rebuild. The web build and TypeScript in the example (your editor's types) read the built `lib`, as an app installing the package would: `npm install` builds it once, and `npm run build` rebuilds it after you change the library while you work on web behaviour or the public types (builder-bob has no watch mode).
 
 The example app in `apps/expo-quick-preview-example` is a gallery of seven real-world screens: social feed, shop, music, chat link previews, places map, team directory and files. Long-press to peek, tap the peek to open it. Run it with Expo Go or a simulator (`npm run example:ios` / `npm run example:android`).
 
 ## CI and releases
 
-CI ([ci.yml](.github/workflows/ci.yml)) runs on every push and PR to `main`: install, type check, lint, unit tests, build, and a `npm pack --dry-run` to verify what would be published.
+CI ([ci.yml](.github/workflows/ci.yml)) runs on every push and PR to `main`: install, type check, lint, unit tests, build, and `npm run check:package`, which dry-runs `npm pack` and fails if an entry point in the package's `package.json` is missing from the tarball or a test or config file is in it.
 
 Releases are automatic. When the package version changes on `main`, the [release workflow](.github/workflows/release.yml) re-runs all checks, publishes to npm with provenance, then tags `v<version>` and creates a GitHub Release. If the version is already on npm it does nothing, so ordinary pushes are safe. It authenticates with [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers) (OIDC), so there's no token to rotate; the trusted publisher is configured once in the package settings on npmjs.com. It can also be run manually from the Actions tab, including as a dry run.
 

@@ -12,19 +12,18 @@
     "example-clean": "npm run build && npm --workspace apps/expo-quick-preview-example run start -- -c",
     "example:ios": "npm --workspace apps/expo-quick-preview-example run ios",
     "example:android": "npm --workspace apps/expo-quick-preview-example run android",
-    "dev": "npm --workspace packages/react-native-quick-preview run dev",
     "type-check": "npm --workspace packages/react-native-quick-preview run type-check",
     "lint": "npm --workspace packages/react-native-quick-preview run lint",
     "clean": "npm --workspace packages/react-native-quick-preview run clean",
     "doctor:reanimated-plugin": "node -e \"const fs=require('fs');const path=require('path');function scan(dir){for(const f of fs.readdirSync(dir)){if(f==='node_modules')continue;const p=path.join(dir,f);const s=fs.statSync(p);if(s.isDirectory())scan(p);else if(/babel\\.(config|js|cjs|mjs)$/.test(f)){const t=fs.readFileSync(p,'utf8');if(t.includes('react-native-reanimated/plugin'))console.log(p)}}}scan(process.cwd())\"",
-    "test": "npm --workspace packages/react-native-quick-preview run test"
+    "test": "npm --workspace packages/react-native-quick-preview run test",
+    "check:package": "node scripts/check-package.mjs"
   },
   "devDependencies": {
-    "tsup": "^8.0.0",
     "typescript": "^5.0.0"
   },
   "engines": {
-    "node": ">=22.13"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "packageManager": "npm@10",
   "overrides": {

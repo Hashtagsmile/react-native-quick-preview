@@ -43,11 +43,8 @@ jobs:
       - name: Build library
         run: npm run build
 
-      - name: Verify build output
-        run: |
-          test -f packages/react-native-quick-preview/dist/index.js
-          test -f packages/react-native-quick-preview/dist/index.mjs
-          test -f packages/react-native-quick-preview/dist/index.d.ts
-
+      # `bob build` already fails if main, types or exports point at a file it
+      # didn't write. This checks the tarball: every entry point ships, tests
+      # and configs don't.
       - name: Check publish contents
-        run: npm pack --dry-run --workspace packages/react-native-quick-preview
+        run: npm run check:package

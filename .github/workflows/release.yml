@@ -85,6 +85,10 @@ jobs:
         if: steps.check.outputs.skip != 'true'
         run: npm run build
 
+      - name: Check publish contents
+        if: steps.check.outputs.skip != 'true'
+        run: npm run check:package
+
       - name: Publish to npm (with provenance)
         if: steps.check.outputs.skip != 'true' && !inputs.dry-run
         run: |

@@ -6,7 +6,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-Fixes from an audit of 2.2.0, and the type and lint setup a React Native library is expected to have. Checked with the unit tests (each new one fails on 2.2.0); not yet run on a simulator, emulator or device.
+Fixes from an audit of 2.2.0, and the type, lint and build setup a React Native library is expected to have. Checked with the unit tests (each new one fails on 2.2.0); not yet run on a simulator, emulator or device. The build change was checked by bundling the example app (Expo SDK 58) for iOS, Android and the web, and opening and closing a preview in a browser from the web bundle.
 
 ### Added
 
@@ -25,6 +25,13 @@ Fixes from an audit of 2.2.0, and the type and lint setup a React Native library
 - **Gestures are built once per configuration** (`QuickPreviewPressable`, the sheet), as gesture-handler recommends, instead of on every render. In a long list, re-renders no longer reattach every item's handlers.
 - **Type-checking sees React Native's types.** `moduleResolution` was `node`, which can't reach the types React Native 0.80+ publishes through `exports`, and `noImplicitAny: false` hid that: `react-native` was typed `any` throughout. It's `bundler` now, with full `strict`. View refs are typed `ComponentRef<typeof View>`, which is right on both the old and the new React Native types.
 - **Lint enforces the Rules of Hooks** (`eslint-plugin-react-hooks`). The effects that run once on purpose say why where they opt out.
+- **Built with react-native-builder-bob instead of tsup**, as `create-react-native-library` sets a library up: ES modules only, one file per source file, and per-file types. What an app gets:
+  - **iOS and Android (Metro): unchanged.** The `react-native` entry still points at `src/index.ts`, so the app's Reanimated/worklets Babel plugin still transforms the library's worklets (see 2.0.0). Bundling the example confirms Metro takes `src/` on both.
+  - **Web and other bundlers** (Metro on web, webpack, Vite) get `lib/module/index.js`, Babel's output file by file with `.js` import paths, instead of the single esbuild bundle `dist/index.mjs`.
+  - **No CommonJS build.** `main`, `module` and the `default` export all point at the ES module, so `require` loads it too: bundlers, Metro and babel-jest handle that, and so does Node's own `require()` on 20.19+ and 22.12+. Jest with React Native's preset resolves the `react-native` entry (the source) as before. A Jest setup that doesn't (jsdom with react-native-web, for example) got the CommonJS `dist/index.js` without transforming it; it now needs `react-native-quick-preview` in `transformIgnorePatterns`. In exchange, an app that both `import`s and `require`s the package can no longer load two copies, each with its own `PreviewProvider` context and static `QuickPreview` handle.
+  - **Types** come from `lib/typescript/src/`, one `.d.ts` per module with ESM import paths, instead of the bundled `dist/index.d.ts`. The example app type-checks against them unchanged.
+  - A `source` export condition points at `src/index.ts` as well. The tarball is 79 kB instead of 120 kB. `dist/` is gone; `exports` never let an app import it.
+- **Development:** `npm install` builds the library (its `prepare` script runs `bob build`), and `npm run build` rebuilds it; there's no watch mode, so `npm run dev` is gone. The build needs Node 22.22.2+ or 24.15+. CI and the release workflow now run `npm run check:package`, which fails if an entry point in `package.json` is missing from the tarball or a test or config file is in it.
 
 ## [2.2.0] - 2026-12-01
 

@@ -1,0 +1,9 @@
+{
+  // Used by `bob build` for the declarations in lib/typescript. `rootDir`
+  // pins the output to lib/typescript/src/, which `types` points at.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "."
+  },
+  "exclude": ["node_modules", "lib", "src/**/__tests__"]
+}

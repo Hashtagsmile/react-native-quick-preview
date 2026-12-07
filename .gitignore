@@ -48,6 +48,7 @@ Thumbs.db
 build/
 dist/
 *.tgz
+packages/react-native-quick-preview/lib/
 
 # Logs
 logs
