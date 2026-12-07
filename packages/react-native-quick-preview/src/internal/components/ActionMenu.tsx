@@ -6,6 +6,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import type { QuickPreviewAction, QuickPreviewMenuItem } from '../../types'
 import type { Palette } from '../theme'
 import { menuDrag, rowAt, type Rect } from '../menuDrag'
+import type { ViewInstance } from '../viewInstance'
 
 type Group = { title?: string; actions: QuickPreviewAction[] }
 
@@ -62,7 +63,7 @@ export function ActionMenu({
   // Press-and-slide: rows measure themselves, the finger's position is
   // hit-tested against them.
   const [highlighted, setHighlighted] = React.useState(-1)
-  const rowRefs = React.useRef<Array<View | null>>([])
+  const rowRefs = React.useRef<Array<ViewInstance | null>>([])
   const rects = React.useRef<Array<Rect | undefined>>([])
   const latest = React.useRef({ rows, run })
   latest.current = { rows, run }
@@ -140,7 +141,7 @@ export function ActionMenu({
             return (
               <Pressable
                 key={`${action.title}-${i}`}
-                ref={(r: View | null) => {
+                ref={(r: ViewInstance | null) => {
                   rowRefs.current[i] = r
                 }}
                 collapsable={false}

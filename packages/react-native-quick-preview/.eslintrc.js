@@ -3,8 +3,11 @@ module.exports = {
   extends: [
     'eslint:recommended',
     'plugin:@typescript-eslint/recommended',
+    // Rules of Hooks (error) and effect dependencies (warn), as every React
+    // Native library should: most of this package is hooks.
+    'plugin:react-hooks/recommended',
   ],
-  plugins: ['@typescript-eslint'],
+  plugins: ['@typescript-eslint', 'react-hooks'],
   env: {
     es6: true,
     node: true,

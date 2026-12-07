@@ -2,7 +2,7 @@ import React from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context'
-import { QuickPreviewOptions } from '../types'
+import type { QuickPreviewOptions } from '../types'
 import { Backdrop } from './components/Backdrop'
 import { SheetContainer } from './components/SheetContainer'
 import { PopoverContainer } from './components/PopoverContainer'
@@ -141,7 +141,7 @@ export function QuickPreviewRoot({
       pendingCloseReports.add(report)
       unmountReportRef.current = report
     }
-    // run once (mount-only effect)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only: one open and one close report per mount
   }, [])
 
   // A layout effect, so onCloseStart comes before the containers' exit

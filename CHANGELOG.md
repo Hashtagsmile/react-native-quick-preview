@@ -4,6 +4,28 @@ All notable changes to `react-native-quick-preview` are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+Fixes from an audit of 2.2.0, and the type and lint setup a React Native library is expected to have. Checked with the unit tests (each new one fails on 2.2.0); not yet run on a simulator, emulator or device.
+
+### Added
+
+- **`labels` on `PreviewProvider`** translates what screen readers hear from the library itself: the open and close announcements, the backdrop's "Close preview" button, the name of a preview without an `accessibilityLabel`, and `QuickPreviewPressable`'s "Show preview" action. Unset ones stay English; a nested provider uses its parent's. New type: `QuickPreviewLabels`.
+
+### Fixed
+
+- **`QuickPreviewPressable` opens in the provider it's under.** It went through the static handle, which picks the provider mounted last anywhere in the app, while it took `defaultOptions` from the nearest one. With a second provider (in a tab, or beside the app's), a peek could open in a screen out of view, with another provider's options. It now uses the nearest provider, like `useQuickPreview()`, and falls back to the static handle only with no provider above it.
+- **The sheet's swipe leaves sideways and upward drags to the content.** Any 10 pt move in any direction started it, so a horizontal list inside a sheet lost its swipes on Android, and an upward drag moved nothing. It now starts only on a downward drag and gives way once the finger moves 10 pt sideways.
+- **A sheet narrowed with `size.maxWidth` is centred.** It stuck to the left edge.
+- **The sheet slides in from just below the screen.** It always started 1000 pt down, so a short sheet spent the first third of its 300 ms slide out of sight (it seemed to lag behind the backdrop), and on a tall screen the top of a tall sheet showed before it moved. It now waits for its height, starts just below the edge, and slides out just as far.
+
+### Changed
+
+- **The sheet is laid out inside a host along the bottom edge** instead of being absolutely positioned itself, which is what centres it. A `left` or `right` in `containerStyle` now shifts the sheet rather than insetting it; inset it with `marginHorizontal`.
+- **Gestures are built once per configuration** (`QuickPreviewPressable`, the sheet), as gesture-handler recommends, instead of on every render. In a long list, re-renders no longer reattach every item's handlers.
+- **Type-checking sees React Native's types.** `moduleResolution` was `node`, which can't reach the types React Native 0.80+ publishes through `exports`, and `noImplicitAny: false` hid that: `react-native` was typed `any` throughout. It's `bundler` now, with full `strict`. View refs are typed `ComponentRef<typeof View>`, which is right on both the old and the new React Native types.
+- **Lint enforces the Rules of Hooks** (`eslint-plugin-react-hooks`). The effects that run once on purpose say why where they opt out.
+
 ## [2.2.0] - 2026-12-01
 
 Menu sections, press-and-slide, the web context menu, and keyboard and screen-reader ways out of a preview. Plus fixes from running every option on the iOS simulator (Expo Go SDK 54, and SDK 58 with gesture-handler 3.3), an Android emulator (API 30: gesture-handler 2.28 in Expo Go SDK 54, 3.3 in Expo Go SDK 58) and in a browser (react-native-web 0.21, Expo SDK 54 and 58), each reproduced before and checked after. A minor version because some of them change what an app can observe; see the notes on each. Nothing has been run on a physical device, and the VoiceOver and TalkBack changes have not been checked by listening to a screen reader.

@@ -12,6 +12,8 @@ import type { QuickPreviewOptions } from '../../types'
 import { resolveSizeStyle } from '../resolveSize'
 import type { Palette } from '../theme'
 import { ActionMenu } from './ActionMenu'
+import type { ViewInstance } from '../viewInstance'
+import { useLabels } from '../labels'
 
 // If the frame can't be measured (unusual hosts, tests), don't leave the card
 // invisible: fall back to the plain center pop-in after this long.
@@ -37,11 +39,12 @@ export function PopoverContainer({
   onEntered?: () => void
   onExited?: () => void
 }) {
+  const labels = useLabels()
   const origin = options?.origin
   const actions = options?.actions
   const { width: windowWidth } = useWindowDimensions()
 
-  const frameRef = React.useRef<View>(null)
+  const frameRef = React.useRef<ViewInstance>(null)
   const startedRef = React.useRef(false)
   const fallbackRef = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const onEnteredRef = React.useRef(onEntered)
@@ -83,7 +86,7 @@ export function PopoverContainer({
       // animations on the way: let the remount start the entrance again.
       startedRef.current = false
     }
-    // mount-only: the entrance runs once per presentation
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only: the entrance runs once per presentation
   }, [])
 
   // Morph: measure where the card will land, then start it at the item's rect
@@ -127,6 +130,7 @@ export function PopoverContainer({
         if (finished) runOnJS(done)()
       })
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, when closing turns true
   }, [closing])
 
   const card = useAnimatedStyle(() => ({
@@ -171,7 +175,7 @@ export function PopoverContainer({
               card,
             ]}
             accessibilityRole={options?.accessibilityRole}
-            accessibilityLabel={options?.accessibilityLabel ?? 'Quick preview'}
+            accessibilityLabel={options?.accessibilityLabel ?? labels.preview}
           >
             {children}
           </Animated.View>

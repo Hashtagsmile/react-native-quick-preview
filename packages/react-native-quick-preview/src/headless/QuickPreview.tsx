@@ -1,6 +1,6 @@
 import React from 'react'
 import { BackHandler, Platform } from 'react-native'
-import { QuickPreviewOptions } from '../types'
+import type { QuickPreviewOptions } from '../types'
 import { QuickPreviewRoot } from '../internal/QuickPreviewRoot'
 import { OverlayPortal } from '../internal/Overlay'
 import { QuickPreviewDefaultsContext } from '../context'
